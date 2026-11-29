@@ -4,7 +4,7 @@
 
 /* ================= Receptoras ================= */
 if(!CATS.includes('Receptoras'))CATS.push('Receptoras');
-const esCatMadre=c=>['Madres','Receptoras'].includes(c.categoria);
+const esCatMadre=c=>['Madres','Receptoras','Pensionadas'].includes(c.categoria);
 
 /* ================= Controles de sanidad ================= */
 const TODAS='todas';

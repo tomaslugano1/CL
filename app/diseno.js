@@ -40,6 +40,7 @@ main .lbar .btn.icon{width:36px;height:36px;min-height:36px}
 
   /* ---------- Inicio: los recuadros que se tocan (los arma vInicio) ---------- */
   EXTRA_ACTS.iniVer=()=>{UI.cat='';UI.bajas=false;UI.subCam=null;UI.lugar='';UI.tab='caballos';render();window.scrollTo(0,0)};
+  EXTRA_ACTS.iniPen=()=>{UI.cat='Pensionadas';UI.bajas=false;UI.subCam=null;UI.lugar='';UI.tab='caballos';render();window.scrollTo(0,0)};
   EXTRA_ACTS.iniParto=()=>{const t=+S.config.temporada||new Date().getFullYear();
     const s=S.servicios.filter(x=>x.estado==='Preñada'&&+x.temporada===t&&x.fpp&&findByName(x.madre)?.estado==='Activo').sort((a,b)=>a.fpp.localeCompare(b.fpp))[0];
     const m=s&&findByName(s.madre);if(m){UI.ficha=m.id;renderFicha()}else{UI.tab='madres';render()}};

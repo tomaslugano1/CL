@@ -47,7 +47,7 @@ function coincide(c,q){
   return q.split(/\s+/).filter(Boolean).every(w=>{const r=raizBusq(w);return pal.some(p=>p.startsWith(r))})}
 function vCaballos(){
   const q=norm(UI.q),cat=UI.bajas?'__bajas':UI.cat;
-  let l=S.caballos.filter(c=>(cat==='__bajas'?c.estado!=='Activo':c.estado==='Activo')&&(!cat||cat==='__bajas'||(cat==='__venta'?c.venta:c.categoria===cat))
+  let l=S.caballos.filter(c=>(cat==='__bajas'?c.estado!=='Activo':c.estado==='Activo')&&(!cat?c.categoria!=='Pensionadas'||!!q:cat==='__bajas'||(cat==='__venta'?c.venta:c.categoria===cat)) // "Todos" = los nuestros (las pensionadas, en su categoría o buscándolas)
     &&(!UI.lugar||(UI.lugar==='__sin'?!c.lugar:c.lugar===UI.lugar))
     &&(!q||coincide(c,q)));
   const conCamadas=['Potrillos','Doma'].includes(cat);

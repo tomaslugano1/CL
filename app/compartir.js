@@ -36,7 +36,7 @@ const COMP={
       {a:y.c.nombre,b:ultimo(y.c.id,x.t)?'último: '+fmt(ultimo(y.c.id,x.t)):'',c:(y.s.d<0?'tocaba ':'toca ')+fmt(y.s.p).slice(0,5),c2:vencTxt(y.s.d),st:y.s.d<0?'bad':'warn'})});
     return {etq:'ESTA SEMANA',tit:'Para hacer esta semana',sub:'Del '+fmt(hoy())+' al '+fmt(addDays(hoy(),7)),secs}},
 
-  sanidad(){const l=activos().filter(c=>c.categoria!=='Doma'&&!fuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab),secs=[];
+  sanidad(){const l=activos().filter(c=>c.categoria!=='Doma'&&!afuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab),secs=[];
     for(const [t,v] of [['Desparasitación','Desparasitar'],['Desvasada','Desvasar'],['Herrada','Herrar'],['Muelas','Muelas']]){
       const it=l.map(c=>({c,s:estadoSan(c,t)})).filter(x=>!x.s.no&&x.s.p&&(x.s.st==='bad'||x.s.st==='warn')).sort((a,b)=>a.s.d-b.s.d);
       if(it.length)secs.push({t:v+` (${it.length})`,filas:it.map(x=>({a:x.c.nombre,b:x.c.categoria+(x.s.u?' · último: '+fmt(x.s.u):''),c:(x.s.d<0?'tocaba ':'toca ')+fmt(x.s.p).slice(0,5),c2:vencTxt(x.s.d),st:x.s.d<0?'bad':'warn'}))})}

@@ -401,7 +401,7 @@ const INTERV_DEF={Potrillos:{desv:45,herr:0},Madres:{desv:80,herr:0},Hechura:{de
 const PRECIOS_DEF={'Desvasada':20000,'Herrada':35000};
 function tablaInt(){const t={},g=S.config.intervalos||{};for(const k in INTERV_DEF)t[k]={...INTERV_DEF[k],...(g[k]||{})};return t}
 /* Jugadores sin ritmo elegido = Normal ("fuerte" de una versión anterior también cuenta como Normal) */
-function grupoInt(c){if(c.categoria==='Receptoras')return 'Madres';if(c.categoria==='Descanso')return 'descanso';const r=c.ritmo==='fuerte'?'normal':c.ritmo;if(r&&['Hechura','Jugadores'].includes(c.categoria))return r;return c.categoria==='Jugadores'?'normal':c.categoria}
+function grupoInt(c){if(c.categoria==='Receptoras'||c.categoria==='Pensionadas')return 'Madres';if(c.categoria==='Descanso')return 'descanso';const r=c.ritmo==='fuerte'?'normal':c.ritmo;if(r&&['Hechura','Jugadores'].includes(c.categoria))return r;return c.categoria==='Jugadores'?'normal':c.categoria}
 function precios(){return {...PRECIOS_DEF,...(S.config.precios||{})}}
 /* Los controles nuevos (Anemia, Influenza…) tienen sus días en ⚙ Configuración (pb.js) */
 function intervalo(c,tipo){const k=S.config,ct=ctrlPor(tipo);if(ct&&ct.dias)return ct.activo&&aplica(ct,c)?+ct.dias:0;
@@ -416,8 +416,10 @@ function estadoSan(c,tipo){const u=ultimo(c.id,tipo);if(tipo==='Herrada'&&!seHie
   return{u,p,d,st:d<0?'bad':d<=15?'warn':'ok',txt:d<0?'Vencido':d<=15?'Próximo':'Al día'}}
 // lugar "Afuera…" (ej: Cala, a la venta en otro lado) o yeguas pensionadas (no son nuestras: nos pagan el pastoreo, 29/11/2026):
 // no cuentan en la manada ni en sanidad. Los partos de las pensionadas SÍ se avisan (salen de los servicios).
-const fuera=c=>/^afuera/i.test(c.lugar||'')||c.categoria==='Pensionadas';
-const enCampo=c=>c.estado==='Activo'&&c.categoria!=='Doma'&&!fuera(c);
+const afuera=c=>/^afuera/i.test(c.lugar||'');
+const fuera=c=>afuera(c)||c.categoria==='Pensionadas'; // para contar la manada
+// la sanidad (desvase, desparasitación…) de las pensionadas SÍ se avisa: es parte del servicio que se cobra (Tomás, 30/11)
+const enCampo=c=>c.estado==='Activo'&&c.categoria!=='Doma'&&!afuera(c);
 function vencidos(){const out=[];for(const c of activos().filter(enCampo))for(const t of ['Desparasitación','Desvasada']){const s=estadoSan(c,t);if(s.st==='bad'||s.st==='warn')out.push({c,t,s})}return out.sort((a,b)=>a.s.d-b.s.d)}
 
 /* ---------- render ---------- */
@@ -449,6 +451,8 @@ function vInicio(){
     <div class="pbacc">${[['camadas','Camadas'],['sanidad','Sanidad'],['notas','Notas']].map(([k,t])=>`<button class="chip" data-tab="${k}">${t}</button>`).join('')}${sinFoto?`<button class="chip" data-act="diaFotos">Día de fotos · faltan ${sinFoto}</button>`:''}</div><div class="tiles">
     <div class="tile toca" data-act="iniVer" role="button" tabindex="0"><span>Caballos propios ›</span><b>${act.length}</b><div class="small muted">${cnt.map(([c,n])=>n+' '+c.toLowerCase()).join(' · ')}</div></div>
     <div class="tile toca" data-tab="madres" role="button" tabindex="0"><span>Preñadas ›</span><b>${pren.length}</b><div class="small muted">${prenOtra.length?prenT.length+' paren esta temporada · '+prenOtra.map(s=>esc(s.madre)+' en '+(s.fpp?s.fpp.slice(0,4):'la próxima')).join(' · '):''}</div></div>
+    ${(()=>{const pen=activos().filter(c=>c.categoria==='Pensionadas');if(!pen.length)return '';const vs=new Set(pen.map(c=>norm(c.nombre)));const pp=S.servicios.filter(s=>s.estado==='Preñada'&&vs.has(norm(s.madre)));
+      return `<div class="tile toca" data-act="iniPen" role="button" tabindex="0"><span>Yeguas pensionadas ›</span><b>${pen.length}</b><div class="small muted">No son nuestras${pp.length?' · '+plural(pp.length,'preñada','preñadas'):''}</div></div>`})()}
     <div class="tile toca" data-act="iniParto" role="button" tabindex="0"><span>Próximo parto ›</span>${pasadas.length?`<b style="color:var(--bad)">Atrasado</b><div class="small">${(()=>{const g={};for(const s of pasadas)(g[-diff(s.fpp,hoy())]=g[-diff(s.fpp,hoy())]||[]).push(s);return Object.entries(g).sort((a,b)=>b[0]-a[0]).map(([d,l])=>`<span style="font-weight:700">${nombres(l)}</span>: ${l.length>1?'pasaron':'pasó'} ${d} día${d==1?'':'s'}${l.length>1?' cada una':''}`).join('<br>')})()}</div>`:proxima.length?`<b>${diff(proxima[0].fpp,hoy())} d</b><div class="small muted">${nombres(proxima.filter(s=>s.fpp===proxima[0].fpp))} · ${fmt(proxima[0].fpp)}</div>`:'<b>—</b>'}</div>
     ${(()=>{const t=contarTareas();return `<div class="tile ${t.v?'alert ':''}toca" data-act="iniHacer" role="button" tabindex="0"><span>Para hacer · 7 días ›</span><b>${t.n}</b><div class="small muted">${t.v} vencidos · ${t.n-t.v} esta semana</div></div>`})()}
     <div class="tile toca" data-tab="notas" role="button" tabindex="0"><span>Para revisar ›</span><b>${pend}</b></div>
@@ -532,7 +536,7 @@ function vCamadas(){
 
 function sanCell(c,t){const s=estadoSan(c,t);if(s.no)return `<td><div>${fmt(s.u)}</div><span class="pill p-none">No se hierra</span></td>`;return `<td><div>${fmt(s.u)}</div>${s.u?`<span class="pill p-${s.st}">${s.txt} · ${fmt(s.p)}</span>`:'<span class="pill p-none">Sin dato</span>'}</td>`}
 function vSanidad(){
-  const l=activos().filter(c=>c.categoria!=='Doma'&&!fuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab);const k=S.config;
+  const l=activos().filter(c=>c.categoria!=='Doma'&&!afuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab);const k=S.config;
   return `<div class="head"><h2>Sanidad y trabajos</h2><div class="row">${typeof botonComp==='function'?botonComp('sanidad'):''}${canWrite?'<button class="btn pri" data-act="gosel">+ Cargar a varios</button>':''}</div></div>
   <div class="row" style="margin-bottom:14px">${['',...CATS.filter(c=>c!=='Doma')].map(c=>`<button class="chip ${UI.sanCat===c?'on':''}" data-sancat="${c}">${c||'Todas'}</button>`).join('')}</div>
   <div class="tablewrap"><table><thead><tr><th>Caballo</th><th>Categoría</th><th>Desparasitación</th><th>Desvasada</th><th>Herrada</th><th>Muelas</th></tr></thead><tbody>

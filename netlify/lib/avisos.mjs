@@ -11,10 +11,10 @@ const INTERV_DEF = { Potrillos: { desv: 45, herr: 0 }, Madres: { desv: 80, herr:
 export function reglas(config = {}) {
   const k = { despMadres: 180, despResto: 90, muelas: 365, desvasar: 60, herrar: 45, ...config };
   const tabla = {}; for (const g in INTERV_DEF) tabla[g] = { ...INTERV_DEF[g], ...((k.intervalos || {})[g] || {}) };
-  const grupo = (c) => { if (c.categoria === 'Descanso') return 'descanso'; if (c.categoria === 'Receptoras') return 'Madres'; const rt = c.ritmo === 'fuerte' ? 'normal' : c.ritmo; return (rt && ['Hechura', 'Jugadores'].includes(c.categoria)) ? rt : (c.categoria === 'Jugadores' ? 'normal' : c.categoria); };
+  const grupo = (c) => { if (c.categoria === 'Descanso') return 'descanso'; if (c.categoria === 'Receptoras' || c.categoria === 'Pensionadas') return 'Madres'; const rt = c.ritmo === 'fuerte' ? 'normal' : c.ritmo; return (rt && ['Hechura', 'Jugadores'].includes(c.categoria)) ? rt : (c.categoria === 'Jugadores' ? 'normal' : c.categoria); };
   return (c, t) => {
     if (t === 'Muelas') return +k.muelas || 365;
-    if (t === 'Desparasitación') return +(['Madres', 'Receptoras'].includes(c.categoria) ? k.despMadres : k.despResto) || 0;
+    if (t === 'Desparasitación') return +(['Madres', 'Receptoras', 'Pensionadas'].includes(c.categoria) ? k.despMadres : k.despResto) || 0;
     const g = tabla[grupo(c)];
     if (!g) return +(t === 'Desvasada' ? k.desvasar : k.herrar) || 0;
     return +(t === 'Desvasada' ? g.desv : g.herr) || 0;
@@ -57,7 +57,7 @@ function preparar(filas) {
   const vence = [];   // { t, c, p }
   const ctrls = controles(D.config);
   for (const c of D.caballos) {
-    if (c.estado !== 'Activo' || c.categoria === 'Doma' || c.categoria === 'Pensionadas' || /^afuera/i.test(c.lugar || '')) continue; // "Afuera" (ej: Cala, a la venta en otro lado): igual que en la app
+    if (c.estado !== 'Activo' || c.categoria === 'Doma' || /^afuera/i.test(c.lugar || '')) continue; // las pensionadas sí: su sanidad es parte del servicio // "Afuera" (ej: Cala, a la venta en otro lado): igual que en la app
     if (c.categoria === 'Descanso' && c.descansoHasta) vence.push({ t: 'Agarrar', c, p: c.descansoHasta });
     for (const t of Object.keys(VERBO_BASE)) {
       if (t === 'Agarrar') continue;
