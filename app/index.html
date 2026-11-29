@@ -360,7 +360,7 @@ body:has(.selbar) #dc-estado{display:none}
 <div id="toast" class="toast" hidden></div>
 
 <script>
-const CATS=['Potrillos','Doma','Hechura','Jugadores','Descanso','Madres'];
+const CATS=['Potrillos','Doma','Hechura','Jugadores','Descanso','Madres','Pensionadas'];
 const TIPOS=['Práctica','Torneo','Desparasitación','Desvasada','Herrada','Desherrada','Vacuna','Anemia','Muelas','Veterinario','Tacto / Eco','Servicio','Parición','Aborto','Castración','Movimiento','Revisión','Otro'];
 const S={caballos:[],eventos:[],servicios:[],padrillos:[],notas:[],config:{despMadres:180,despResto:90,muelas:365,desvasar:60,herrar:45,temporada:2026},loaded:{}};
 const UI={tab:'inicio',cat:'',lugar:'',q:'',bajas:false,sel:null,camada:null,temporada:null,sanCat:'',notaFiltro:'pend',ficha:null,abiertos:new Set()};
@@ -414,7 +414,9 @@ function estadoSan(c,tipo){const u=ultimo(c.id,tipo);if(tipo==='Herrada'&&!seHie
   const e=tipo!=='Desvasada'&&S.eventos.find(x=>x.caballoId===c.id&&x.tipo===tipo&&x.fecha===u&&+x.dias>0);
   const p=addDays(u,e?+e.dias:+intervalo(c,tipo)||0),d=diff(p,hoy());
   return{u,p,d,st:d<0?'bad':d<=15?'warn':'ok',txt:d<0?'Vencido':d<=15?'Próximo':'Al día'}}
-const fuera=c=>/^afuera/i.test(c.lugar||''); // lugar "Afuera…" (ej: Cala, a la venta en otro lado): no cuenta en la manada ni en sanidad
+// lugar "Afuera…" (ej: Cala, a la venta en otro lado) o yeguas pensionadas (no son nuestras: nos pagan el pastoreo, 29/11/2026):
+// no cuentan en la manada ni en sanidad. Los partos de las pensionadas SÍ se avisan (salen de los servicios).
+const fuera=c=>/^afuera/i.test(c.lugar||'')||c.categoria==='Pensionadas';
 const enCampo=c=>c.estado==='Activo'&&c.categoria!=='Doma'&&!fuera(c);
 function vencidos(){const out=[];for(const c of activos().filter(enCampo))for(const t of ['Desparasitación','Desvasada']){const s=estadoSan(c,t);if(s.st==='bad'||s.st==='warn')out.push({c,t,s})}return out.sort((a,b)=>a.s.d-b.s.d)}
 
@@ -502,7 +504,7 @@ function vMadres(){
     .sort((a,b)=>a.st.orden-b.st.orden||(a.st.d??9999)-(b.st.d??9999)||a.n.localeCompare(b.n,'es'));
   const cu=k=>l.filter(x=>x.st.k===k).length;
   const cards=l.map(({n,s,st})=>{const ec=ecosDe(s),ue=ec[ec.length-1];
-    return `<div class="mcard ${st.k}"><div class="mtop"><span class="a mnom" data-open-name="${esc(n)}">${esc(n)}</span><span class="pill ${st.pill}">${st.txt}${s&&+s.temporada!==t?' · para '+s.temporada:''}</span>${st.cuenta?`<span class="pill ${st.cpill} mcuenta">${st.cuenta}</span>`:''}</div>
+    const pen=findByName(n);return `<div class="mcard ${st.k}"><div class="mtop"><span class="a mnom" data-open-name="${esc(n)}">${esc(n)}</span>${pen?.categoria==='Pensionadas'?`<span class="pill p-none">Pensionada${pen.dueno?' · '+esc(pen.dueno):''}</span>`:''}<span class="pill ${st.pill}">${st.txt}${s&&+s.temporada!==t?' · para '+s.temporada:''}</span>${st.cuenta?`<span class="pill ${st.cpill} mcuenta">${st.cuenta}</span>`:''}</div>
      ${s?`<div class="sub">${s.padrillo?`<b>${esc(s.padrillo)}</b>`:'Sin padrillo'}${s.tipo?' · '+esc(s.tipo):''}${s.fecha?' · servida '+fmt(s.fecha):''}${s.fpp&&st.k==='pre'?' · FPP <b>'+fmt(s.fpp)+'</b>':''}</div>
        ${ue?`<div class="sub">Última eco ${fmt(ue.fecha)}: ${esc(ue.resultado)}${ue.obs?' · '+esc(ue.obs):''}</div>`:''}${barraGest(st)}${s.obs?`<div class="sub muted">${esc(s.obs)}</div>`:''}`:'<div class="sub">No tiene servicio cargado en esta temporada.</div>'}
      <div class="row" style="margin-top:8px">${botonesRepro(s,n,st)}</div></div>`}).join('');
@@ -515,8 +517,8 @@ function vCamadas(){
   const t=+S.config.temporada||2026;
   const years=[...new Set([...S.caballos.map(c=>c.camada).filter(Boolean),t])].sort((a,b)=>b-a);
   const y=UI.camada??t;
-  const l=S.caballos.filter(c=>c.camada===y).sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
-  const por=y===t?S.servicios.filter(s=>+s.temporada===y&&s.estado==='Preñada'):[];
+  const l=S.caballos.filter(c=>c.camada===y&&c.categoria!=='Pensionadas').sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
+  const por=y===t?S.servicios.filter(s=>+s.temporada===y&&s.estado==='Preñada'&&findByName(s.madre)?.categoria!=='Pensionadas'):[];
   const viv=l.filter(c=>c.estado==='Activo');
   return `<div class="head"><h2>Camada ${y}</h2>${typeof botonComp==='function'?botonComp('camada'):''}</div>
   <div class="row" style="margin-bottom:14px">${years.map(x=>`<button class="chip ${x===y?'on':''}" data-camada="${x}">${x}</button>`).join('')}</div>

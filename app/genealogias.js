@@ -55,6 +55,8 @@ const PEDIGRIS={
   'ENIGMA PETRUS':['SPORTIVO','CLARET','2011','Macho','Alazán tostado',''],
   'CLARET':['MONTY','PINKY','','Hembra','Alazán tostado',''],
   'IRENITA DESTREZA':['LOSMACHITOS LIBANO','IRENITA SUTILEZA','2014','Hembra','Zaino',''],
+  // Padrillo de la Lauchita (captura de Polo Argentino que mandó Tomás el 29/11/2026)
+  'IRENITA MAÑOSO':['ENIGMA PETRUS','IRENITA DESTREZA','2022-11-17','Macho','Alazán','La Irenita S.A.'],
   'IRENITA SUTILEZA':['CLARIN','SUGERENCIA','2004','Hembra','Alazán tostado',''],
   'ELLERSTINA PORTUARIA':['EL SOL','LAMBADA','1996-01-06','Hembra','Alazán','Ellerstina S.A.'],
   'EL SOL':['TOP SECRET','GAUCHA ACHA','1987','Macho','Alazán',''],

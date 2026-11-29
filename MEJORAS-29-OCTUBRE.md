@@ -356,3 +356,8 @@ Se publicó todo lo de AE el 5/11 (versión dc-v57): botón del asistente más a
 ## AG. Asistente por audio (11/11, sin publicar)
 - supabase/asistente.sql: "puerta" con permisos limitados para que Claude cargue sin publicar (crear eventos/servicios/partos/notas/padrillos, cambiar datos sin vaciarlos, anular eventos a la papelera; nada de usuarios, config, fotos ni premios). A nombre de Toto, con registro y deshacer. Probado en un Postgres local que imita Supabase.
 - App: Configuración → Asistente por audio (activar con clave que se muestra una vez, apagar, ver lo último que cargó). Versión dc-v58.
+
+## AH. Yeguas pensionadas e Irenita Mañoso (29/11, sin publicar)
+- Categoría nueva "Pensionadas" (Ver caballos → Yeguas pensionadas): yeguas que no son nuestras, en pastoreo pago. No cuentan como caballos propios, no tienen avisos de sanidad ni herrero, pero sus partos SÍ se avisan (Partos a vigilar, ventana de parto, notificaciones). En Madres llevan la etiqueta "Pensionada · dueño". La cría de una pensionada queda como pensionada con el mismo dueño y no entra en nuestras camadas. Versión dc-v59.
+- Biblioteca: IRENITA MAÑOSO (Enigma Petrus × Irenita Destreza, 17/11/2022, alazán, La Irenita S.A.).
+- Cargado por la puerta del asistente: padrillo IRENITA MAÑOSO (antes "MAÑOSO") en la preñez de la Lauchita; anulado el desvase de la Rockera del 27/11 (cargado sin querer).

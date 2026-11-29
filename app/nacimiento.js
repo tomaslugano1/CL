@@ -22,7 +22,9 @@ function formNacimiento(s,madreNombre){
      const gp=padresDe(v.padre)||{},gm=padresDe(v.madre)||{};
      const camada=s&&+s.temporada?+s.temporada:+v.nac.slice(0,4);
      const id=slugId('c');
-     const cria={nombre,categoria:'Potrillos',nac:v.nac,camada,sexo:v.sexo,pelaje:v.pelaje,padre:v.padre,madre:v.madre,
+     // la cría de una yegua pensionada es del dueño de la yegua: queda como pensionada, no en Potrillos ni en las camadas
+     const pen=m?.categoria==='Pensionadas';
+     const cria={nombre,categoria:pen?'Pensionadas':'Potrillos',...(pen&&m.dueno?{dueno:m.dueno}:{}),nac:v.nac,camada,sexo:v.sexo,pelaje:v.pelaje,padre:v.padre,madre:v.madre,
        abueloP:gp.padre||'',abuelaP:gp.madre||'',abueloM:gm.padre||'',abuelaM:gm.madre||'',rp:v.rp,chip:v.chip,obs:v.obs,
        lugar:m?.lugar||'Doña Cecilia',fotos:[],estado:muerto?'Muerto':'Activo',
        ...(muerto?{bajaFecha:v.nac,bajaObs:'Nació muerto'+(v.obs?'. '+v.obs:''),catPrevia:'Potrillos'}:{})};

@@ -33,7 +33,7 @@ function closeModal(){const p=NAV.pila;let n=0;
   n+=p.length;p.length=0;UI.ficha=null;$('#modal').innerHTML='';if(n){NAV.silencio++;history.go(-n)}}
 
 /* ================= Lista de caballos ================= */
-const CATS_LISTA=[['__venta','A la venta'],['','Todos'],['Jugadores','Jugadores'],['Descanso','Descanso'],['Hechura','Hechura'],['Doma','Doma'],['Potrillos','Potrillos'],['__padrillos','Padrillos'],['Madres','Madres'],['__bajas','Bajas']];
+const CATS_LISTA=[['__venta','A la venta'],['','Todos'],['Jugadores','Jugadores'],['Descanso','Descanso'],['Hechura','Hechura'],['Doma','Doma'],['Potrillos','Potrillos'],['__padrillos','Padrillos'],['Madres','Madres'],['Pensionadas','Yeguas pensionadas'],['__bajas','Bajas']];
 const ICO_LUPA='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
 const ICO_PIN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
 const ICO_CAT='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>';

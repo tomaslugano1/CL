@@ -46,8 +46,8 @@ const COMP={
     return {etq:'SANIDAD',tit:'Sanidad y trabajos'+(UI.sanCat?' · '+UI.sanCat:''),sub:'Lo vencido y lo que vence en los próximos 15 días',secs,pie:'Los de doma no figuran: los atiende el domador'}},
 
   camada(){const t=+S.config.temporada||2026,y=UI.camada??t;
-    const l=S.caballos.filter(c=>c.camada===y).sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
-    const por=y===t?S.servicios.filter(s=>+s.temporada===y&&s.estado==='Preñada').sort((a,b)=>(a.fpp||'9').localeCompare(b.fpp||'9')):[];
+    const l=S.caballos.filter(c=>c.camada===y&&c.categoria!=='Pensionadas').sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
+    const por=y===t?S.servicios.filter(s=>+s.temporada===y&&s.estado==='Preñada'&&findByName(s.madre)?.categoria!=='Pensionadas').sort((a,b)=>(a.fpp||'9').localeCompare(b.fpp||'9')):[];
     if(!l.length&&!por.length)return null;const viv=l.filter(c=>c.estado==='Activo'),secs=[];
     if(l.length)secs.push({t:'Nacidos',filas:l.map(c=>({a:c.nombre,b:[c.sexo,c.pelaje,(c.padre||'?')+' × '+(c.madre||'?')].filter(Boolean).join(' · '),
       c:c.nac?fmt(c.nac):'',c2:c.estado==='Activo'?c.categoria.toLowerCase():c.estado==='Muerto'?'murió':c.estado.toLowerCase(),st:'none',c2st:c.estado==='Activo'?'':'bad'}))});
