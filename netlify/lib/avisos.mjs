@@ -63,7 +63,7 @@ function preparar(filas) {
       if (t === 'Agarrar') continue;
       const u = ultimo[c.id + '|' + t]; const n = intervalo(c, t); if (!u || !n) continue;
       if (t === 'Herrada' && (ultimo[c.id + '|Desherrada'] || '') >= u) continue; // desherrado
-      vence.push({ t, c, p: addDays(u, n) });
+      vence.push({ t, c, p: addDays(u, n), u, n });
     }
     // Controles por días (Anemia, Influenza…): solo si ya se cargó alguna vez
     for (const ct of ctrls.filter(x => x.dias && x.activo && aplica(x, c))) {
@@ -98,14 +98,16 @@ const VERBO_BASE = { ...VERBO };
 for (const ct of CONTROLES_DEF) VERBO[ct.k] = 'Dar ' + ct.k;
 const fmtCorta = (s) => { const [, m, d] = s.split('-'); return `${+d}/${+m}`; };
 const porTipo = (xs) => Object.keys(VERBO).map(t => [t, xs.filter(x => x.t === t)]).filter(([, l]) => l.length);
-const quien = (xs) => xs.length <= 4 ? ': ' + xs.map(x => x.c.nombre).join(', ') : ` ${xs.length} caballos`;
+// con días totales: "Falucho (45 d, cada 40)" — Tomás, 11/12: que se vea cuánto se viene pateando
+const conDias = (x, hoy) => x.u && x.n ? `${x.c.nombre} (${diasEntre(hoy, x.u)} d, cada ${x.n})` : x.c.nombre;
+const quien = (xs, hoy) => xs.length <= 4 ? ': ' + xs.map(x => hoy ? conDias(x, hoy) : x.c.nombre).join(', ') : ` ${xs.length} caballos` + (hoy && xs.some(x => x.u) ? ` (el más atrasado: ${conDias(xs.filter(x => x.u).sort((a, b) => a.p.localeCompare(b.p))[0], hoy)})` : '');
 
 // Aviso diario: lo ATRASADO, lo que vence HOY y lo que vence en los PRÓXIMOS 7 DÍAS, más los partos
 // (los que pasaron la fecha y los que vienen). Se repite todos los días mientras haya algo pendiente. null si no hay nada.
 export function avisoDiario(filas, hoy = hoyAR()) {
   const p0 = preparar(filas), prenadas = p0.prenadas, en7 = addDays(hoy, 7), lineas = [];
   const vence = p0.vence.filter(x => !(x.sinRepetir && x.p < addDays(hoy, -30))); // una dosis de preñez vieja no se avisa para siempre
-  const linea = (xs) => porTipo(xs).map(([t, l]) => VERBO[t] + quien(l)).join(' · ');
+  const linea = (xs, conD) => porTipo(xs).map(([t, l]) => VERBO[t] + quien(l, conD ? hoy : null)).join(' · ');
   const atr = vence.filter(x => x.p < hoy), hoyL = vence.filter(x => x.p === hoy), prox = vence.filter(x => x.p > hoy && x.p <= en7);
   const pAtr = prenadas.filter(s => s.fpp < hoy), pHoy = prenadas.filter(s => s.fpp === hoy), pProx = prenadas.filter(s => s.fpp > hoy && s.fpp <= en7);
   if (pAtr.length) lineas.push('Parto atrasado: ' + pAtr.map(s => `${s.madre} (FPP ${fmtCorta(s.fpp)})`).join(', '));
@@ -113,7 +115,7 @@ export function avisoDiario(filas, hoy = hoyAR()) {
   // el día que una yegua entra en la ventana de parto (día 320 desde el servicio), para empezar a vigilarla
   const entran = prenadas.filter(s => s.fecha && diasEntre(hoy, s.fecha) === VENTANA[0]);
   if (entran.length) lineas.push('Entra hoy en la ventana de parto: ' + entran.map(s => `${s.madre} (más probable ${fmtCorta(s.fpp)})`).join(', '));
-  if (atr.length) lineas.push('Atrasado → ' + linea(atr));
+  if (atr.length) lineas.push('Atrasado → ' + linea(atr, true));
   if (hoyL.length) lineas.push('Vence HOY → ' + linea(hoyL));
   if (pProx.length) lineas.push('Partos en 7 días: ' + pProx.map(s => `${s.madre} ${fmtCorta(s.fpp)}`).join(', '));
   if (prox.length) lineas.push('Próximos 7 días → ' + linea(prox));

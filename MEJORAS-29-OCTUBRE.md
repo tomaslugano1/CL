@@ -363,3 +363,6 @@ Se publicó todo lo de AE el 5/11 (versión dc-v57): botón del asistente más a
 - Cargado por la puerta del asistente: padrillo IRENITA MAÑOSO (antes "MAÑOSO") en la preñez de la Lauchita; anulado el desvase de la Rockera del 27/11 (cargado sin querer).
 - 30/11 (Tomás): cuadrito "Yeguas pensionadas" en el Inicio (aparte de los propios). La sanidad de las pensionadas SÍ se avisa (desvase, desparasitación: es parte del servicio que se cobra), con las reglas de las madres (no se hierran). "Todos" en Ver caballos muestra solo los nuestros; las pensionadas, en su categoría o buscándolas.
 - Nombres: Concepción sigue "CONCEPCIÓN (POTRANCA PISTONE)" (es nuestra); las de Pistone en pastoreo, "POTRANCA PENSIONADA PISTONE".
+
+## AI. Días totales en lo vencido (11/12, sin publicar)
+- Tomás: en vez de "vencido hace 6 días", mostrar los días totales desde la última vez y a cuántos toca: "65 días · venció a los 45" (para no ir pateándolo). En "Para hacer esta semana" (en dos renglones, los días en rojo si venció), en la tabla de Sanidad, en la ficha (Trabajos y Sanidad), en la carga masiva y en los cuadros para compartir. En la notificación del celular: "Falucho (45 d, cada 40)" o, si son muchos, el más atrasado. Versión dc-v60.

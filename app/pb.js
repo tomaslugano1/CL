@@ -44,7 +44,7 @@ function filasMasiva(op){const out=[];
       out.push({c,txt:x.d<0?'Vencida':'En '+x.d+' días',st:x.d<0?'bad':x.d<=15?'warn':'ok',orden:x.d,sub:'Mes '+x.m+' · toca el '+fmt(x.due)});continue}
     if(!intervalo(c,op.tipo)&&op.tipo!=='Desvasada')continue;
     const s=estadoSan(c,op.tipo);if(s.no)continue;
-    out.push({c,txt:!s.u?'Sin registro':s.d<0?'Vencido':'en '+s.d+' días',st:!s.u?'bad':s.st,orden:!s.u?-99999:s.d,sub:s.u?'Última '+fmt(s.u):'Nunca cargado'})}
+    out.push({c,txt:!s.u?'Sin registro':s.dtxt,st:!s.u?'bad':s.st,orden:!s.u?-99999:s.d,sub:s.u?'Última '+fmt(s.u):'Nunca cargado'})}
   return out.sort((a,b)=>a.orden-b.orden||a.c.nombre.localeCompare(b.c.nombre,'es'))}
 function renderMasiva(){const M=UI.mas||(UI.mas={k:'Desparasitación',sel:new Set(),venc:false});const ops=opcionesMasiva(),op=ops.find(o=>o.k===M.k)||ops[0];
   let l=filasMasiva(op);if(M.venc)l=l.filter(x=>x.st==='bad');

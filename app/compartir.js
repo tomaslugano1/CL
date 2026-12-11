@@ -33,13 +33,13 @@ const COMP={
   semana(){const {grupos}=tareasSemana(),partos=partosCerca(30);if(!grupos.length&&!partos.length)return null;const secs=[];
     if(partos.length)secs.push({t:'Partos a vigilar',filas:partos.map(s=>{const d=diff(s.fpp,hoy());return {a:s.madre,b:s.padrillo||'',c:'pare el '+fmt(s.fpp),c2:faltanTxt(d),st:stDias(d)}})});
     for(const x of grupos)secs.push({t:`${x.lugar} · ${VERBO[x.etiqueta||x.t]||x.t} (${x.items.length})`,filas:x.items.map(y=>x.t==='Agarrar'?{a:y.c.nombre,c:'el '+fmt(y.s.p),st:'warn'}:
-      {a:y.c.nombre,b:ultimo(y.c.id,x.t)?'último: '+fmt(ultimo(y.c.id,x.t)):'',c:(y.s.d<0?'tocaba ':'toca ')+fmt(y.s.p).slice(0,5),c2:vencTxt(y.s.d),st:y.s.d<0?'bad':'warn'})});
+      {a:y.c.nombre,b:ultimo(y.c.id,x.t)?'último: '+fmt(ultimo(y.c.id,x.t)):'',c:(y.s.d<0?'tocaba ':'toca ')+fmt(y.s.p).slice(0,5),c2:y.s.dtxt||vencTxt(y.s.d),st:y.s.d<0?'bad':'warn'})});
     return {etq:'ESTA SEMANA',tit:'Para hacer esta semana',sub:'Del '+fmt(hoy())+' al '+fmt(addDays(hoy(),7)),secs}},
 
   sanidad(){const l=activos().filter(c=>c.categoria!=='Doma'&&!afuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab),secs=[];
     for(const [t,v] of [['Desparasitación','Desparasitar'],['Desvasada','Desvasar'],['Herrada','Herrar'],['Muelas','Muelas']]){
       const it=l.map(c=>({c,s:estadoSan(c,t)})).filter(x=>!x.s.no&&x.s.p&&(x.s.st==='bad'||x.s.st==='warn')).sort((a,b)=>a.s.d-b.s.d);
-      if(it.length)secs.push({t:v+` (${it.length})`,filas:it.map(x=>({a:x.c.nombre,b:x.c.categoria+(x.s.u?' · último: '+fmt(x.s.u):''),c:(x.s.d<0?'tocaba ':'toca ')+fmt(x.s.p).slice(0,5),c2:vencTxt(x.s.d),st:x.s.d<0?'bad':'warn'}))})}
+      if(it.length)secs.push({t:v+` (${it.length})`,filas:it.map(x=>({a:x.c.nombre,b:x.c.categoria+(x.s.u?' · último: '+fmt(x.s.u):''),c:(x.s.d<0?'tocaba ':'toca ')+fmt(x.s.p).slice(0,5),c2:x.s.dtxt||vencTxt(x.s.d),st:x.s.d<0?'bad':'warn'}))})}
     const sd=l.filter(c=>!estadoSan(c,'Desparasitación').u);
     if(sd.length)secs.push({t:'Sin dato de desparasitación',filas:sd.map(c=>({a:c.nombre,b:c.categoria,c:'sin dato',st:'none'}))});
     if(!secs.length)secs.push({t:'Sanidad',filas:[{a:'Todo al día',c:'✓',st:'ok'}]});

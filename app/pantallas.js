@@ -99,7 +99,7 @@ const sec=(titulo,der,cuerpo,cls='')=>`<section class="fsec ${cls}"><div class="
 function tabsSec(k,opts){const v=(UI.tabsFicha||(UI.tabsFicha={}))[k]||opts[0][0];return {v,html:`<div class="tabs sm">${opts.map(([o,t])=>`<button class="${v===o?'on':''}" data-act="ftab" data-k="${k}" data-v="${o}">${t}</button>`).join('')}</div>`}}
 EXTRA_ACTS.ftab=d=>{(UI.tabsFicha||(UI.tabsFicha={}))[d.k]=d.v;renderFicha()};
 function filasControl(c,tipos,evs){return tipos.map(t=>{const s=estadoSan(c,t);const h=evs.filter(x=>x.tipo===t||(t==='Desvasada'&&x.tipo==='Herrada')||(t==='Herrada'&&x.tipo==='Desherrada'));const k='san-'+c.id+'-'+t;
-  return `<details class="desp" data-k="${k}" ${UI.abiertos?.has(k)?'open':''}><summary><div class="grow">${t}<div class="sub">Última ${fmt(s.u)}${s.p?' · próxima '+fmt(s.p):''}</div></div><span class="pill p-${s.st}">${s.txt}</span><span class="go">›</span></summary>
+  return `<details class="desp" data-k="${k}" ${UI.abiertos?.has(k)?'open':''}><summary><div class="grow">${t}<div class="sub">Última ${fmt(s.u)}${s.dtxt?' · '+s.dtxt:''}</div></div><span class="pill p-${s.st}">${s.txt}</span><span class="go">›</span></summary>
    <div class="hist">${h.map(x=>`<div class="li"><div>${fmt(x.fecha)}${x.tipo!==t?' · '+esc(x.tipo):''}${x.obs?`<div class="sub">${esc(x.obs)}</div>`:''}</div>${x.precio?`<span class="small muted">${$$(x.precio)}</span>`:''}</div>`).join('')||'<div class="muted small">Sin registros.</div>'}
    ${t==='Herrada'&&s.p&&canWrite?`<button class="btn sm" data-act="desherrar" data-id="${c.id}">Ya no está herrado</button>`:''}</div></details>`}).join('')}
 /* En Sanidad suma los controles nuevos que tienen registro y, en las madres preñadas, las dosis de preñez (pb.js) */

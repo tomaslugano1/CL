@@ -413,7 +413,9 @@ function estadoSan(c,tipo){const u=ultimo(c.id,tipo);if(tipo==='Herrada'&&!seHie
   // si al cargar se cambió el vencimiento (días), vale ese
   const e=tipo!=='Desvasada'&&S.eventos.find(x=>x.caballoId===c.id&&x.tipo===tipo&&x.fecha===u&&+x.dias>0);
   const p=addDays(u,e?+e.dias:+intervalo(c,tipo)||0),d=diff(p,hoy());
-  return{u,p,d,st:d<0?'bad':d<=15?'warn':'ok',txt:d<0?'Vencido':d<=15?'Próximo':'Al día'}}
+  // días totales desde la última vez y cada cuántos toca (Tomás, 11/12: "45 días · venció a los 40", para no ir pateándolo)
+  const n=diff(hoy(),u),cada=diff(p,u),dtxt=n+(n===1?' día':' días')+' · '+(d<0?'venció a los ':d===0?'vence hoy, a los ':'vence a los ')+cada;
+  return{u,p,d,n,cada,dtxt,st:d<0?'bad':d<=15?'warn':'ok',txt:d<0?'Vencido':d<=15?'Próximo':'Al día'}}
 // lugar "Afuera…" (ej: Cala, a la venta en otro lado) o yeguas pensionadas (no son nuestras: nos pagan el pastoreo, 29/11/2026):
 // no cuentan en la manada ni en sanidad. Los partos de las pensionadas SÍ se avisan (salen de los servicios).
 const afuera=c=>/^afuera/i.test(c.lugar||'');
@@ -534,7 +536,7 @@ function vCamadas(){
   ${!l.length&&!por.length?'<tr><td colspan="8" class="muted">No hay crías cargadas para este año.</td></tr>':''}
   </tbody></table></div><p class="note">Los muertos quedan como historia pero no se cuentan.</p>`}
 
-function sanCell(c,t){const s=estadoSan(c,t);if(s.no)return `<td><div>${fmt(s.u)}</div><span class="pill p-none">No se hierra</span></td>`;return `<td><div>${fmt(s.u)}</div>${s.u?`<span class="pill p-${s.st}">${s.txt} · ${fmt(s.p)}</span>`:'<span class="pill p-none">Sin dato</span>'}</td>`}
+function sanCell(c,t){const s=estadoSan(c,t);if(s.no)return `<td><div>${fmt(s.u)}</div><span class="pill p-none">No se hierra</span></td>`;return `<td><div>${fmt(s.u)}</div>${s.u?`<span class="pill p-${s.st}" title="${s.txt} · ${fmt(s.p)}">${s.dtxt}</span>`:'<span class="pill p-none">Sin dato</span>'}</td>`}
 function vSanidad(){
   const l=activos().filter(c=>c.categoria!=='Doma'&&!afuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab);const k=S.config;
   return `<div class="head"><h2>Sanidad y trabajos</h2><div class="row">${typeof botonComp==='function'?botonComp('sanidad'):''}${canWrite?'<button class="btn pri" data-act="gosel">+ Cargar a varios</button>':''}</div></div>
