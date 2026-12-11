@@ -56,22 +56,44 @@ function tareasSemana(dias=7){const lim=addDays(hoy(),dias),g={},extra={};let si
   const grupos=[...Object.values(g),...Object.values(extra)].sort((a,b)=>a.lugar.localeCompare(b.lugar)||a.t.localeCompare(b.t));
   grupos.forEach(x=>x.items.sort((a,b)=>a.s.d-b.s.d));return{grupos,sinDato}}
 function partosCerca(dias=14){const lim=addDays(hoy(),dias);return S.servicios.filter(s=>s.estado==='Preñada'&&s.fpp&&s.fpp<=lim).sort((a,b)=>a.fpp.localeCompare(b.fpp))}
-function panelTareas(){const {grupos,sinDato}=tareasSemana();TAREAS=grupos;const partos=partosCerca();const notas=S.notas.filter(n=>n.estado!=='Listo').length;
-  const nom=gruposNombres().length;const sc=diasSinCopia();
-  const porLugar=[...new Set(grupos.map(x=>x.lugar))];
-  const bloque=porLugar.map(l=>`<div class="t-lugar"><h4>${esc(l)}</h4>${grupos.map((x,i)=>x.lugar!==l?'':(()=>{const v=x.items.filter(y=>y.s.d<0).length;
-    return `<details class="tarea"><summary><span class="grow"><b>${VERBO[x.t]}</b> · ${x.items.length} caballo${x.items.length>1?'s':''}</span>${v?`<span class="pill p-bad">${v} vencido${v>1?'s':''}</span>`:'<span class="pill p-warn">esta semana</span>'}<span class="go">›</span></summary>
-      <div class="list">${x.items.map(y=>`<div class="li"><span class="a" data-open="${y.c.id}">${esc(y.c.nombre)}</span><span class="grow"></span>${y.s.n!=null?`<span class="tdias ${y.s.d<0?'venc':''}"><b>${y.s.n} ${y.s.n===1?'día':'días'}</b><span>${y.s.d<0?'venció':y.s.d===0?'vence hoy,':'vence'} a los ${y.s.cada}</span></span>`:`<span class="small ${y.s.d<0?'':'muted'}">${y.s.d<0?'vencido hace '+(-y.s.d)+' d':y.s.d===0?'vence hoy':'vence '+fmt(y.s.p)}</span>`}${canWrite&&x.t!=='Agarrar'?`<button class="btn sm hecho" data-act="hecho" data-k="${i}" data-id="${y.c.id}" aria-label="Hecho hoy: ${esc(y.c.nombre)}">✓ Hecho</button>`:''}</div>`).join('')}</div>
-      ${canWrite&&x.t!=='Agarrar'?`<div class="row"><button class="btn pri" data-act="hecho" data-k="${i}">✓ Hecho hoy, ${x.items.length>1?'los '+x.items.length:'este'}</button><button class="btn" data-act="tarea" data-k="${i}">Con fecha o detalle…</button></div>`:''}</details>`})()).join('')}</div>`).join('');
+// Para hacer esta semana, por PRIORIDAD (Tomás, 11/12: "si está todo en rojo parece que nada es importante").
+// Arriba 4 números; después partos y tres niveles: muy atrasado (más de 15 días pasado), vencido (hasta 15), toca esta semana.
+const NIVELES=[['muy','Muy atrasado','+15 días pasado'],['venc','Vencido','hasta 15 días'],['sem','Esta semana','en fecha']];
+const nivelDe=s=>s.d< -15?'muy':s.d<0?'venc':'sem';
+function panelTareas(){const {grupos,sinDato}=tareasSemana();const partos=partosCerca();const notas=S.notas.filter(n=>n.estado!=='Listo').length;
+  const nom=gruposNombres().length;const sc=diasSinCopia(),varios=new Set(grupos.map(x=>x.lugar)).size>1;
+  // cada tarea partida por nivel (los "✓ Hecho" usan TAREAS[k])
+  TAREAS=[];for(const [k] of NIVELES)for(const g of grupos){const l=g.items.filter(y=>nivelDe(y.s)===k);if(l.length)TAREAS.push({...g,items:l,nivel:k})}
+  const cnt=k=>TAREAS.filter(x=>x.nivel===k).reduce((a,x)=>a+x.items.length,0);
+  const fila=(x,i,y)=>`<div class="li"><span class="a" data-open="${y.c.id}">${esc(y.c.nombre)}</span><span class="grow"></span>${y.s.n!=null?`<span class="tdias ${y.s.d<0?'venc':''}"><b>${y.s.n} ${y.s.n===1?'día':'días'}</b><span>${y.s.d<0?'venció':y.s.d===0?'vence hoy,':'vence'} a los ${y.s.cada}</span></span>`:`<span class="small ${y.s.d<0?'':'muted'}">${x.t==='Agarrar'?'vuelve el '+fmt(y.s.p):y.s.d<0?'vencida hace '+(-y.s.d)+' d':y.s.d===0?'vence hoy':'vence el '+fmt(y.s.p)}</span>`}${canWrite&&x.t!=='Agarrar'?`<button class="btn sm hecho" data-act="hecho" data-k="${i}" data-id="${y.c.id}" aria-label="Hecho hoy: ${esc(y.c.nombre)}">✓ Hecho</button>`:''}</div>`;
+  const tarea=(x,i)=>`<details class="tarea"><summary><span class="grow"><b>${varios?esc(x.lugar)+' · ':''}${VERBO[x.etiqueta||x.t]||x.t}</b> · ${x.items.length} caballo${x.items.length>1?'s':''}</span>${x.items[0].s.n!=null&&x.nivel!=='sem'?`<span class="small muted">hasta ${Math.max(...x.items.map(y=>y.s.n||0))} d</span>`:''}<span class="go">›</span></summary>
+      <div class="list">${x.items.map(y=>fila(x,i,y)).join('')}</div>
+      ${canWrite&&x.t!=='Agarrar'?`<div class="row"><button class="btn pri" data-act="hecho" data-k="${i}">✓ Hecho hoy, ${x.items.length>1?'los '+x.items.length:'este'}</button><button class="btn" data-act="tarea" data-k="${i}">Con fecha o detalle…</button></div>`:''}</details>`;
+  const niveles=NIVELES.map(([k,t,sub])=>{const xs=TAREAS.map((x,i)=>[x,i]).filter(([x])=>x.nivel===k).sort((a,b)=>Math.min(...a[0].items.map(y=>y.s.d))-Math.min(...b[0].items.map(y=>y.s.d)));if(!xs.length)return '';
+    return `<div class="t-niv ${k}"><div class="t-nivh"><b>${t}</b><span>${sub}</span><em>${cnt(k)}</em></div>${xs.map(([x,i])=>tarea(x,i)).join('')}</div>`}).join('');
+  const resumen=`<div class="t-res">${[['muy','Muy atrasado',cnt('muy')],['venc','Vencido',cnt('venc')],['sem','Esta semana',cnt('sem')],['parto','Partos',partos.length]].map(([k,t,n])=>`<div class="${k} ${n?'':'cero'}"><b>${n}</b><span>${t}</span></div>`).join('')}</div>`;
+  const pBloque=partos.length?`<div class="t-niv parto"><div class="t-nivh"><b>Partos</b><span>14 días y atrasados</span><em>${partos.length}</em></div><div class="list">${partos.map(s=>{const d=diff(s.fpp,hoy());return `<div class="li"><div><span class="a" data-open-name="${esc(s.madre)}">${esc(s.madre)}</span><div class="sub">${esc(s.padrillo||'—')} · FPP ${fmt(s.fpp)}</div></div><span class="pill ${d<0?'p-bad':'p-warn'}">${d<0?'pasó hace '+(-d)+' d':d===0?'hoy':'faltan '+d+' d'}</span></div>`}).join('')}</div></div>`:'';
   const extras=[
-    partos.length?`<div class="t-lugar"><h4>Partos a vigilar</h4>${partos.map(s=>{const d=diff(s.fpp,hoy());return `<div class="li"><div><span class="a" data-open-name="${esc(s.madre)}">${esc(s.madre)}</span><div class="sub">${esc(s.padrillo||'—')} · FPP ${fmt(s.fpp)}</div></div><span class="pill ${d<0?'p-bad':'p-warn'}">${d<0?'pasó hace '+(-d)+' d':d===0?'hoy':'faltan '+d+' d'}</span></div>`}).join('')}${canWrite?'':''}</div>`:'',
     notas?`<div class="li"><span>${notas} nota${notas>1?'s':''} para revisar</span><button class="btn sm" data-tab="notas">Ver</button></div>`:'',
     nom?`<div class="li"><span>${nom} nombre${nom>1?'s':''} escrito${nom>1?'s':''} de distinta forma</span><button class="btn sm" data-act="nombres">Revisar</button></div>`:'',
     sinDato?`<div class="li"><span class="muted">${sinDato} caballo${sinDato>1?'s':''} sin dato de desparasitación</span><button class="btn sm" data-tab="sanidad">Ver</button></div>`:'',
     sc===null||sc>=30?`<div class="li"><span>${sc===null?'Nunca bajaste una copia de los datos en este aparato':'Hace '+sc+' días que no bajás una copia de los datos'}</span><button class="btn sm" data-act="excel">Bajar Excel</button></div>`:''].filter(Boolean).join('');
   try{navigator.setAppBadge&&(grupos.length?navigator.setAppBadge(grupos.reduce((n,x)=>n+x.items.length,0)):navigator.clearAppBadge())}catch(e){}
   return `<div class="panel tareas"><div class="head" style="margin-bottom:8px"><h3 style="margin:0">Para hacer esta semana</h3><div class="row" style="align-items:center"><span class="small muted">hasta el ${fmt(addDays(hoy(),7))}</span>${typeof botonComp==='function'?botonComp('semana'):''}</div></div>
-    ${bloque||'<div class="muted small" style="padding:6px 0 10px">Nada de sanidad para esta semana.</div>'}${extras?`<div class="list" style="margin-top:6px">${extras}</div>`:''}</div>`}
+    ${TAREAS.length||partos.length?resumen:''}${pBloque}${niveles||'<div class="muted small" style="padding:6px 0 10px">Nada de sanidad para esta semana.</div>'}${extras?`<div class="list" style="margin-top:6px">${extras}</div>`:''}</div>`}
+{const st=document.createElement('style');st.textContent=`
+.t-res{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 12px}
+.t-res>div{border-radius:12px;padding:10px 4px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.t-res b{font-size:24px;line-height:1}.t-res span{font-size:11px;font-weight:600}
+.t-res .muy,.t-niv.muy .t-nivh{background:rgba(178,58,58,.12);color:#B23A3A}
+.t-res .venc,.t-niv.venc .t-nivh{background:rgba(194,106,0,.13);color:#B05F00}
+.t-res .sem,.t-niv.sem .t-nivh{background:rgba(160,135,0,.13);color:#7E6A00}
+.t-res .parto,.t-niv.parto .t-nivh{background:rgba(45,90,140,.12);color:#2D5A8C}
+.t-res .cero{background:rgba(128,128,128,.10)!important;color:var(--muted,#888)!important}
+.t-niv{margin:12px 0 4px}.t-nivh{display:flex;align-items:baseline;gap:8px;border-radius:10px;padding:9px 12px;border-left:5px solid currentColor;margin-bottom:6px}
+.t-nivh b{font-size:13px;letter-spacing:1px;text-transform:uppercase}.t-nivh span{font-size:12px;opacity:.85;flex:1}.t-nivh em{font-style:normal;font-weight:800;font-size:16px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .t-res .muy,:root:not([data-theme="light"]) .t-niv.muy .t-nivh{color:#F08A8A}:root:not([data-theme="light"]) .t-res .venc,:root:not([data-theme="light"]) .t-niv.venc .t-nivh{color:#F0A848}:root:not([data-theme="light"]) .t-res .sem,:root:not([data-theme="light"]) .t-niv.sem .t-nivh{color:#E0C44A}:root:not([data-theme="light"]) .t-res .parto,:root:not([data-theme="light"]) .t-niv.parto .t-nivh{color:#8DB5E8}}
+:root[data-theme="dark"] .t-res .muy,:root[data-theme="dark"] .t-niv.muy .t-nivh{color:#F08A8A}:root[data-theme="dark"] .t-res .venc,:root[data-theme="dark"] .t-niv.venc .t-nivh{color:#F0A848}:root[data-theme="dark"] .t-res .sem,:root[data-theme="dark"] .t-niv.sem .t-nivh{color:#E0C44A}:root[data-theme="dark"] .t-res .parto,:root[data-theme="dark"] .t-niv.parto .t-nivh{color:#8DB5E8}`;document.head.appendChild(st)}
 EXTRA_ACTS.tarea=d=>{const g=TAREAS[+d.k];if(g)eventoForm(g.items.map(x=>x.c.id),g.t)};
 /* "✓ Hecho": carga el evento con la fecha de hoy, sin formulario (pedido de Tomás el 3/11). El herrero va con el precio de la lista.
    Si fue por error, se borra desde la ficha, en Eventos. */
