@@ -366,3 +366,4 @@ Se publicó todo lo de AE el 5/11 (versión dc-v57): botón del asistente más a
 
 ## AI. Días totales en lo vencido (11/12, sin publicar)
 - Tomás: en vez de "vencido hace 6 días", mostrar los días totales desde la última vez y a cuántos toca: "65 días · venció a los 45" (para no ir pateándolo). En "Para hacer esta semana" (en dos renglones, los días en rojo si venció), en la tabla de Sanidad, en la ficha (Trabajos y Sanidad), en la carga masiva y en los cuadros para compartir. En la notificación del celular: "Falucho (45 d, cada 40)" o, si son muchos, el más atrasado. Versión dc-v60.
+- Cuadro "Para hacer esta semana" por prioridad (11/12, sin publicar): arriba 4 números (muy atrasado, vencido, esta semana, partos); después partos, MUY ATRASADO (más de 15 días pasado), VENCIDO (hasta 15) y TOCA ESTA SEMANA, cada uno por tarea con los caballos en 2 columnas y sus días. Versión dc-v61.

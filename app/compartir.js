@@ -30,11 +30,22 @@ const COMP={
     const vac=de('vac');if(vac.length)secs.push({t:'Vacías',filas:vac.map(({n,s})=>({a:n,b:s?.obs||'',c:'vacía',st:'none'}))});
     return {etq:'MADRES',tit:'Madres · temporada '+t,sub:`${pre.length} preñadas · ${par.length} paridas · ${vac.length} vacías`,secs,pie:'Fecha de parto aproximada: servicio + '+GEST+' días'}},
 
-  semana(){const {grupos}=tareasSemana(),partos=partosCerca(30);if(!grupos.length&&!partos.length)return null;const secs=[];
-    if(partos.length)secs.push({t:'Partos a vigilar',filas:partos.map(s=>{const d=diff(s.fpp,hoy());return {a:s.madre,b:s.padrillo||'',c:'pare el '+fmt(s.fpp),c2:faltanTxt(d),st:stDias(d)}})});
-    for(const x of grupos)secs.push({t:`${x.lugar} · ${VERBO[x.etiqueta||x.t]||x.t} (${x.items.length})`,filas:x.items.map(y=>x.t==='Agarrar'?{a:y.c.nombre,c:'el '+fmt(y.s.p),st:'warn'}:
-      {a:y.c.nombre,b:ultimo(y.c.id,x.t)?'último: '+fmt(ultimo(y.c.id,x.t)):'',c:(y.s.d<0?'tocaba ':'toca ')+fmt(y.s.p).slice(0,5),c2:y.s.dtxt||vencTxt(y.s.d),st:y.s.d<0?'bad':'warn'})});
-    return {etq:'ESTA SEMANA',tit:'Para hacer esta semana',sub:'Del '+fmt(hoy())+' al '+fmt(addDays(hoy(),7)),secs}},
+  // Para hacer esta semana, por PRIORIDAD (Tomás, 11/12: "si está todo en rojo parece que nada es importante")
+  semana(){const {grupos}=tareasSemana(),partos=partosCerca(30);if(!grupos.length&&!partos.length)return null;
+    const varios=new Set(grupos.map(x=>x.lugar)).size>1,NIV=[['muy','Muy atrasado','más de 15 días pasado de la fecha'],['venc','Vencido','hasta 15 días pasado'],['sem','Toca esta semana','todavía está en fecha']];
+    const nivel=s=>s.d< -15?'muy':s.d<0?'venc':'sem';
+    const dias=(x,s)=>x.t==='Agarrar'?'vuelve el '+fmt(s.p).slice(0,5):s.n!=null?`${s.n} d · a los ${s.cada}`:s.d<0?'vencida hace '+(-s.d)+' d':'el '+fmt(s.p).slice(0,5);
+    const prio=NIV.map(([k,t,sub])=>{const tareas=[];
+      for(const x of grupos){const l=x.items.filter(y=>nivel(y.s)===k).sort((a,b)=>a.s.d-b.s.d);
+        if(l.length)tareas.push({t:(varios?x.lugar+' · ':'')+(VERBO[x.etiqueta||x.t]||x.t),items:l.map(y=>({a:y.c.nombre,c:dias(x,y.s)}))})}
+      return {k,t,sub,tareas,n:tareas.reduce((a,x)=>a+x.items.length,0)}}).filter(x=>x.n);
+    const pp=partos.map(s=>{const d=diff(s.fpp,hoy());return {a:s.madre,c:d<0?'pasó hace '+(-d)+' d':d===0?'¡es hoy!':'en '+d+' d · '+fmt(s.fpp).slice(0,5),st:d<0?'bad':d<=15?'warn':'none'}});
+    // para el texto: las mismas secciones, planas
+    const secs=[...(pp.length?[{t:'Partos a vigilar',filas:pp.map(f=>({a:f.a,c:f.c,st:f.st}))}]:[]),...prio.flatMap(n=>n.tareas.map(x=>({t:n.t+' · '+x.t+' ('+x.items.length+')',filas:x.items.map(f=>({a:f.a,c:f.c,st:n.k==='sem'?'warn':'bad'}))})))];
+    const cnt=k=>(prio.find(n=>n.k===k)||{n:0}).n;
+    return {etq:'ESTA SEMANA',tit:'Para hacer esta semana',sub:'Del '+fmt(hoy())+' al '+fmt(addDays(hoy(),7)),secs,prio,partos:pp,
+      resumen:[['Muy atrasado',cnt('muy'),'muy'],['Vencido',cnt('venc'),'venc'],['Esta semana',cnt('sem'),'sem'],['Partos',pp.length,'parto']],
+      pie:'Días = desde la última vez · "a los 45" = cada cuántos días toca'}},
 
   sanidad(){const l=activos().filter(c=>c.categoria!=='Doma'&&!afuera(c)&&(!UI.sanCat||c.categoria===UI.sanCat)).sort(sortCab),secs=[];
     for(const [t,v] of [['Desparasitación','Desparasitar'],['Desvasada','Desvasar'],['Herrada','Herrar'],['Muelas','Muelas']]){
@@ -91,6 +102,42 @@ async function dibujarCuadro(q){await cargarFuentesFicha();
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+q.tit+' · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.9))}
 
+/* ---- Cuadro por prioridad (Para hacer esta semana): resumen arriba, y por nivel → tarea → caballos en 2 columnas ---- */
+const NIVCOL={muy:['#B23A3A','#FBE9E9'],venc:['#C26A00','#FDF0DD'],sem:['#8A7300','#FBF6DC'],parto:['#2D5A8C','#E6EEF8']};
+async function dibujarPrioridad(q){await cargarFuentesFicha();
+  const SER='"Playfair Display", Georgia, serif',SAN='Inter, system-ui, sans-serif',W=1080,M=44,G=20,CW=(W-2*M-G)/2,CH=74;
+  const bloques=[...(q.partos.length?[{k:'parto',t:'Partos a vigilar',sub:'',tareas:[{t:'',items:q.partos}]}]:[]),...q.prio];
+  let H=120+160+150+40;for(const n of bloques){H+=86;for(const x of n.tareas)H+=(x.t?54:8)+Math.ceil(x.items.length/2)*CH+10;H+=14}H+=120;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0E0E0E';x.fillRect(0,0,W,120);await logoFicha(x,M);
+  x.textBaseline='middle';x.fillStyle='#fff';x.font='600 30px '+SAN;x.letterSpacing='6px';x.textAlign='left';x.fillText('DOÑA CECILIA',M+110,62);
+  x.textAlign='right';x.font='500 22px '+SAN;x.letterSpacing='3px';x.fillText(q.etq,W-M,62);x.letterSpacing='0px';
+  x.textAlign='left';x.textBaseline='alphabetic';x.fillStyle='#111';x.font='700 56px '+SER;x.fillText(q.tit,M,206);
+  x.fillStyle='#666';x.font='500 26px '+SAN;x.fillText(q.sub,M,250);
+  // resumen: 4 cajas
+  let y=286;const BW=(W-2*M-3*16)/4;
+  q.resumen.forEach(([t,n,k],i)=>{const bx=M+i*(BW+16),[c,f]=NIVCOL[k];x.fillStyle=n?f:'#F3F3F0';x.beginPath();x.roundRect(bx,y,BW,124,16);x.fill();
+    x.fillStyle=n?c:'#9A9A95';x.font='800 54px '+SAN;x.textAlign='center';x.fillText(String(n),bx+BW/2,y+66);x.font='600 21px '+SAN;x.fillText(t,bx+BW/2,y+104);x.textAlign='left'});
+  y+=124+30;
+  const corta=(t,w)=>{let s=t;while(x.measureText(s).width>w&&s.length>3)s=s.slice(0,-2);return s===t?s:s.trim()+'…'};
+  for(const n of bloques){const [c,f]=NIVCOL[n.k];
+    x.fillStyle=f;x.beginPath();x.roundRect(M,y,W-2*M,64,12);x.fill();x.fillStyle=c;x.fillRect(M,y,10,64);
+    x.font='800 26px '+SAN;x.fillStyle=c;x.letterSpacing='2px';x.fillText(n.t.toUpperCase(),M+30,y+42);const tw=x.measureText(n.t.toUpperCase()).width;x.letterSpacing='0px';
+    if(n.sub){x.font='500 21px '+SAN;x.fillStyle='#666';x.fillText('· '+n.sub,M+30+tw+24,y+41)}
+    const cnt=n.tareas.reduce((a,t)=>a+t.items.length,0);x.textAlign='right';x.font='800 26px '+SAN;x.fillStyle=c;x.fillText(String(cnt),W-M-20,y+42);x.textAlign='left';
+    y+=86;
+    for(const t of n.tareas){
+      if(t.t){x.fillStyle='#111';x.font='700 26px '+SAN;x.fillText(t.t,M+4,y+30);const w=x.measureText(t.t).width;x.fillStyle='#888';x.font='500 22px '+SAN;x.fillText(t.items.length+(t.items.length===1?' caballo':' caballos'),M+16+w,y+30);y+=54}else y+=8;
+      t.items.forEach((it,j)=>{const cx=M+(j%2)*(CW+G),cy=y+Math.floor(j/2)*CH;
+        x.fillStyle='#F7F7F4';x.beginPath();x.roundRect(cx,cy,CW,CH-10,10);x.fill();x.fillStyle=c;x.fillRect(cx,cy,5,CH-10);
+        x.fillStyle='#111';x.font='700 23px '+SAN;x.fillText(corta(it.a,CW-30),cx+18,cy+28);
+        x.fillStyle=it.st&&NIVCOL[it.st==='bad'?'muy':it.st==='warn'?'venc':'parto']?(it.st==='bad'?NIVCOL.muy[0]:it.st==='warn'?NIVCOL.venc[0]:'#555'):c;x.font='600 20px '+SAN;x.fillText(corta(it.c,CW-30),cx+18,cy+54)});
+      y+=Math.ceil(t.items.length/2)*CH+10}
+    y+=14}
+  x.fillStyle='#888';x.font='italic 400 21px '+SAN;x.fillText(q.pie||'',M,H-96);
+  x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+q.tit+' · '+fmt(hoy()),M,H-35);
+  return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.9))}
+
 /* ---- El mismo cuadro como texto (para quien lo prefiera) ---- */
 function textoCuadro(q){const out=[`*${q.tit}*`,q.sub?q.sub:'',`_Doña Cecilia · ${fmt(hoy())}_`].filter(Boolean);
   for(const s of q.secs){out.push('');if(s.t)out.push('*'+s.t+'*');
@@ -99,7 +146,7 @@ function textoCuadro(q){const out=[`*${q.tit}*`,q.sub?q.sub:'',`_Doña Cecilia �
 
 let CUADRO=null;
 EXTRA_ACTS.comp=async d=>{const f=COMP[d.que];if(!f)return;const q=f(d);if(!q||!q.secs.length){toast('No hay nada para compartir.');return}
-  toast('Armando el cuadro…');let b;try{b=await dibujarCuadro(q)}catch(e){console.error(e);toast('No se pudo armar el cuadro.');return}
+  toast('Armando el cuadro…');let b;try{b=await (q.prio?dibujarPrioridad(q):dibujarCuadro(q))}catch(e){console.error(e);toast('No se pudo armar el cuadro.');return}
   const file=new File([b],nomArch(q.tit)+'.jpg',{type:'image/jpeg'});CUADRO={q,file};
   pantalla('Compartir · '+q.tit,`<img src="${URL.createObjectURL(b)}" alt="${esc(q.tit)}" style="width:100%;max-width:520px;border-radius:10px;border:1px solid var(--line)">
     <div class="row" style="margin-top:12px">${puedeCompartirArchivos()?'<button class="btn pri" data-act="compImg">Mandar por WhatsApp</button>':''}
