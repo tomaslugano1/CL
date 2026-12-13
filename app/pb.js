@@ -247,7 +247,7 @@ EXTRA_ACTS.pedShare=async d=>{let c,sub;
    Empezó para potrillos; el 5/11 Tomás la pidió para todos (doma, hechura, madres…) y una "ficha grande" con todo el grupo. */
 const ETQ_FICHA={Potrillos:'POTRILLO',Doma:'EN DOMA',Hechura:'HECHURA',Jugadores:'JUGADOR',Descanso:'EN DESCANSO',Madres:'MADRE',Receptoras:'RECEPTORA',Pensionadas:'PENSIONADA'};
 const etqFicha=c=>c.categoria==='Jugadores'&&c.sexo==='Hembra'?'JUGADORA':ETQ_FICHA[c.categoria]||'';
-const TIT_GRUPO={Potrillos:'Potrillos',Doma:'En doma',Hechura:'Hechura',Jugadores:'Jugadores',Descanso:'En descanso',Madres:'Madres',Receptoras:'Receptoras',Pensionadas:'Yeguas pensionadas'};
+const TIT_GRUPO={Potrillos:'Potrillos',Doma:'En doma',Hechura:'Hechura',Jugadores:'Jugadores',Descanso:'En descanso',Madres:'Madres',Receptoras:'Receptoras',Pensionadas:'Pensionados'};
 // los caballos que se ven en la lista (categoría, lugar y camada elegidos); la lista los anota al dibujarse
 function listaFichas(){const ids=UI.listaVista||[];const l=ids.map(byId).filter(c=>c&&c.estado==='Activo');
   return l.length?l:activos().filter(c=>c.categoria==='Potrillos').sort(sortCab)}
