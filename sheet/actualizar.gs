@@ -42,7 +42,7 @@ function separar(filas) {
 const porCategoria = (a, b) => (ORDEN_CAT.indexOf(a.categoria) + 99 * (ORDEN_CAT.indexOf(a.categoria) < 0)) - (ORDEN_CAT.indexOf(b.categoria) + 99 * (ORDEN_CAT.indexOf(b.categoria) < 0)) || a.nombre.localeCompare(b.nombre);
 
 function filasCaballos(D) {
-  return D.caballos.filter(c => c.estado === 'Activo').sort(porCategoria).map(c => ({
+  return D.caballos.filter(c => c.estado === 'Activo' && c.categoria !== 'Pensionadas').sort(porCategoria).map(c => ({
     'NOMBRE': c.nombre, 'RP': o(c.rp), 'N° CHIP': o(c.chip), 'CATEGORÍA': /^afuera/i.test(c.lugar || '') ? 'Afuera (a la venta)' : c.categoria, 'SEXO': o(c.sexo), 'PELAJE': o(c.pelaje),
     'FECHA NAC.': c.nac ? fecha(c.nac) : '—', 'CAMADA': c.camada || '—', 'PADRE': o(c.padre), 'MADRE': o(c.madre),
     'OBSERVACIÓN': [c.obs, c.categoria === 'Descanso' && c.descansoDesde ? 'En descanso desde ' + ddmm(c.descansoDesde) + (c.descansoHasta ? ', volver a agarrar ' + ddmm(c.descansoHasta) : '') : ''].filter(Boolean).join(' · '),
@@ -68,7 +68,7 @@ function filasEventos(D) {
 function filasPreneces(D) {
   const t = +D.config.temporada || new Date().getFullYear();
   // madres y receptoras, y cualquier yegua con servicio (ej. las de hechura que se preñaron en la doma)
-  const madres = new Set(D.caballos.filter(c => ['Madres', 'Receptoras'].indexOf(c.categoria) >= 0 || c.sexo === 'Hembra').map(c => norm(c.nombre)));
+  const madres = new Set(D.caballos.filter(c => c.categoria !== 'Pensionadas' && (['Madres', 'Receptoras'].indexOf(c.categoria) >= 0 || c.sexo === 'Hembra')).map(c => norm(c.nombre)));
   const ult = {};
   for (const s of D.servicios) {
     const k = norm(s.madre); if (!madres.has(k) || (+s.temporada || 0) < t) continue;
@@ -104,8 +104,10 @@ function filasSanidad(D) {
 /* Camadas: por año, los caballos de esa camada y las madres preñadas de la temporada ("Por nacer") */
 function datosCamadas(D) {
   const t = +D.config.temporada || new Date().getFullYear(), out = {};
-  for (const c of D.caballos) if (c.camada) (out[c.camada] = out[c.camada] || { caballos: [], porNacer: [] }).caballos.push(c);
-  const prenadas = D.servicios.filter(s => +s.temporada === t && s.estado === 'Preñada');
+  // las pensionadas (yeguas de otros en pastoreo) y sus crías no son nuestras: no van en las camadas (tienen su pestaña PENSIONADAS)
+  const pen = new Set(D.caballos.filter(c => c.categoria === 'Pensionadas').map(c => norm(c.nombre)));
+  for (const c of D.caballos) if (c.camada && c.categoria !== 'Pensionadas') (out[c.camada] = out[c.camada] || { caballos: [], porNacer: [] }).caballos.push(c);
+  const prenadas = D.servicios.filter(s => +s.temporada === t && s.estado === 'Preñada' && !pen.has(norm(s.madre)));
   (out[t] = out[t] || { caballos: [], porNacer: [] }).porNacer = prenadas;
   return out;
 }
