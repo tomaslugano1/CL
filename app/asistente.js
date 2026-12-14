@@ -184,7 +184,7 @@ const plural=(n,a,b)=>n+' '+(n===1?a:b);
 /* "2 meses" para los potrillos de menos de un año, "6 años" para el resto */
 const edadTxt=c=>{if(!c.nac)return '';const e=edad(c.nac);if(e>0)return plural(e,'año','años');const m=Math.max(0,Math.floor(diff(hoy(),c.nac)/30.44));return m?plural(m,'mes','meses'):plural(Math.max(0,diff(hoy(),c.nac)),'día','días')};
 /* "Murió el 11/10/2026", "Vendida el 15/09/2026" (con el género del caballo) */
-const bajaTxt=c=>{const f=c.sexo==='Hembra';return (c.estado==='Muerto'?'Murió':c.estado==='Vendido'?(f?'Vendida':'Vendido'):c.estado)+(c.bajaFecha?' el '+fmt(c.bajaFecha):'')};
+const bajaTxt=c=>{const f=c.sexo==='Hembra';return (c.estado==='Muerto'?'Murió':c.estado==='Vendido'?(f?'Vendida':'Vendido'):c.estado)+(c.bajaFecha?' el '+fmt(c.bajaFecha):'')+(c.estado==='Vendido'&&c.bajaComprador?' a '+c.bajaComprador:'')};
 function hijosDe(nombre){const k=norm(nombre),ali=clavePad(nombre);
   return S.caballos.filter(x=>norm(x.madre)===k||norm(x.padre)===k||(x.padre&&clavePad(x.padre)===ali))}
 function abuelosDe(c){const pp=padresDeNombre(c.padre),pm=padresDeNombre(c.madre);
@@ -257,6 +257,7 @@ function responderUna0(q){
   if(/^\s*Y\b/.test(norm(qc))&&ASIS.intencion){const ent=quienes(qc);const resto=(ent.resto||'').replace(/\b(Y|EL|LA|LOS|LAS|DEL|DE|AL|CON|QUE|ONDA)\b/g,' ').trim();
     if(ent.some(e=>e.c||e.p||e.varios)&&!resto){const nombre=ent.find(e=>e.c)?.c.nombre||ent.find(e=>e.p)?.p.nombre||ent.find(e=>e.varios)?.n;return responderUna(ASIS.intencion+' '+nombre)}}
   const rf=refinar(qc);if(rf)return rf;
+  {const rx=respuestasExtra(qc,q);if(rx)return rx}
   const se=buscarSenas(q,false);if(se)return se;
   // herrero: solo los precios, nunca cuánto se gastó (pedido de Tomás el 2/11: lo van a ver los empleados)
   {const nq=sinTildes(qc);if(/HERR|DESVAS/.test(nq)&&/GAST|PLATA|COSTO|COBRA|PRECIO|PAGA|SALE|CUESTA|\$|PROMEDIO|PLATA/.test(nq)){const p=precios();
@@ -425,14 +426,14 @@ function respuestasDeUso(q0,qc){const r={txt:'',cards:[],sug:[]},nq=norm(qc),tAc
       else if(tiene(nq,/PRACTICA|TORNEO|JUG/))fila=y=>{const l=S.eventos.filter(e=>['Práctica','Torneo'].includes(e.tipo)&&e.fecha.startsWith(String(y)));return[l.length,`${l.filter(e=>e.tipo==='Práctica').length} prácticas y ${l.filter(e=>e.tipo==='Torneo').length} torneos`]};
       else if(tiene(nq,/DESPARAS/))fila=y=>{const l=S.eventos.filter(e=>e.tipo==='Desparasitación'&&e.fecha.startsWith(String(y)));return[l.length,plural(l.length,'desparasitación','desparasitaciones')]};
       else if(tiene(nq,/EVENTO/))fila=y=>{const l=S.eventos.filter(e=>e.fecha.startsWith(String(y)));return[l.length,plural(l.length,'evento','eventos')]};
-      else fila=y=>{const l=S.caballos.filter(x=>+x.camada===y);const v=l.filter(x=>x.estado!=='Muerto'||x.bajaFecha!==x.nac).length;return[l.length,`${plural(l.length,'potrillo','potrillos')} (${l.filter(x=>x.sexo==='Macho').length} machos, ${l.filter(x=>x.sexo==='Hembra').length} hembras)`]};
+      else fila=y=>{const l=S.caballos.filter(x=>x.categoria!=='Pensionadas'&&+x.camada===y);const v=l.filter(x=>x.estado!=='Muerto'||x.bajaFecha!==x.nac).length;return[l.length,`${plural(l.length,'potrillo','potrillos')} (${l.filter(x=>x.sexo==='Macho').length} machos, ${l.filter(x=>x.sexo==='Hembra').length} hembras)`]};
       const fs=ys.map(y=>[y,...fila(y)]);const max=Math.max(...fs.map(f=>f[1])),gan=fs.filter(f=>f[1]===max);
       r.txt=fs.map(f=>`${f[0]}: ${f[2]}`).join(' · ')+'.'+(fs.every(f=>f[1]===fs[0][1])?' Igual.':gan.length===1&&max>0?` Más en ${gan[0][0]}.`:'')+(ys.includes(y0)?` (${y0} va hasta hoy.)`:'');return r}}
   // porcentajes y promedios
   if(tiene(nq,/PORCENTAJE|%|POR CIENTO|TASA|EFECTIVIDAD/)&&tiene(nq,/PRENE|PRENAD|SERVICIO|PREN/)){const y=+((nq.match(/\b(20\d\d)\b/)||[])[1]||tAct),l=S.servicios.filter(s=>+s.temporada===y),con=l.filter(s=>s.estado!=='Servida (sin tacto)'),p=con.filter(s=>['Preñada','Parida'].includes(s.estado)||s.estado==='Abortó');
     r.txt=con.length?`Temporada ${y}: ${p.length} de ${plural(con.length,'servicio con resultado','servicios con resultado')} quedaron preñadas = ${Math.round(p.length/con.length*100)}%.${l.length>con.length?` Hay ${l.length-con.length} sin tacto todavía.`:''}`:`No hay servicios con resultado en la temporada ${y}.`;return r}
   if(tiene(nq,/MACHOS Y HEMBRAS|HEMBRAS Y MACHOS|CUANTOS MACHOS|CUANTAS HEMBRAS/)&&tiene(nq,/CAMADA|NACI|POTRILL|POR ANO|CADA ANO/)){const ys=[...new Set(S.caballos.map(x=>+x.camada).filter(Boolean))].sort((a,b)=>b-a);const y1=(nq.match(/\b(20\d\d)\b/)||[])[1];
-    const lin=y=>{const l=S.caballos.filter(x=>+x.camada===y);return`${y}: ${plural(l.filter(x=>x.sexo==='Macho').length,'macho','machos')} y ${plural(l.filter(x=>x.sexo==='Hembra').length,'hembra','hembras')}`};
+    const lin=y=>{const l=S.caballos.filter(x=>x.categoria!=='Pensionadas'&&+x.camada===y);return`${y}: ${plural(l.filter(x=>x.sexo==='Macho').length,'macho','machos')} y ${plural(l.filter(x=>x.sexo==='Hembra').length,'hembra','hembras')}`};
     r.txt=y1?lin(+y1)+'.':'Por camada:';if(!y1)r.lista=ys.map(lin);return r}
   if(tiene(nq,/PROMEDIO|EN PROMEDIO|MEDIA/)&&tiene(nq,/POTRILL|HIJOS|CRIAS/)&&tiene(nq,/MADRE|YEGUA|POR MADRE|CADA MADRE/)){const m=activos().filter(x=>x.categoria==='Madres'),hs=m.map(x=>hijosDe(x.nombre).length),t=hs.reduce((a,b)=>a+b,0);
     r.txt=m.length?`Las ${m.length} madres tienen ${t} crías cargadas: ${(t/m.length).toLocaleString('es-AR',{maximumFractionDigits:1})} por madre en promedio. La que más: ${m[hs.indexOf(Math.max(...hs))].nombre} (${Math.max(...hs)}).`:'No hay madres cargadas.';
@@ -677,7 +678,7 @@ function respuestasBase(q0){
     // una categoría sola: "jugadores", "los de descanso", "madres"
     {const cat=CATS.find(k=>new RegExp('^(LOS |LAS )?(DE |EN )?'+norm(k)+'$').test(q.trim())||new RegExp('^(QUIENES|CUALES|CUANTOS|CUANTAS)( SON| ESTAN| HAY)?( LOS| LAS)?( EN)? '+norm(k)+'( HAY)?$').test(q.trim()));
       if(cat){const l=activos().filter(x=>!fuera(x)&&x.categoria===cat).sort(sortCab);r.txt=l.length?`Hay ${l.length} en ${cat}.`:`No hay ninguno en ${cat}.`;r.cards=l;return r}}
-    if(tiene(q,/ESTE ANO|ESTA TEMPORADA|ESTE TEMPORADA/)&&tiene(q,/NACI|POTRILL|CRIA/)){const l=S.caballos.filter(x=>+x.camada===tAct).sort((a,b)=>(b.nac||'').localeCompare(a.nac||''));
+    if(tiene(q,/ESTE ANO|ESTA TEMPORADA|ESTE TEMPORADA/)&&tiene(q,/NACI|POTRILL|CRIA/)){const l=S.caballos.filter(x=>x.categoria!=='Pensionadas'&&+x.camada===tAct).sort((a,b)=>(b.nac||'').localeCompare(a.nac||''));
       r.txt=l.length?`En ${tAct} nacieron ${plural(l.length,'potrillo','potrillos')}${l.some(x=>x.estado==='Muerto')?` (${l.filter(x=>x.estado==='Muerto').length} murieron)`:''}.`:`En ${tAct} todavía no nació ninguno.`;r.cards=l;return r}
     // último nacimiento
     if(tiene(q,/ULTIM\w* (NACI|PARTO|PARI|POTRILL|CRIA)|(NACIO|PARIO|NACIERON|PARIERON) ULTIM|QUIEN NACIO|QUIENES NACIERON|QUIEN NACIERON|ULTIMOS NACIDOS|RECIEN NACID/)){const l=S.caballos.filter(x=>x.nac).sort((a,b)=>b.nac.localeCompare(a.nac));
@@ -706,11 +707,11 @@ function respuestasBase(q0){
       r.sug=['¿Cuál fue el último nacimiento?','¿Quiénes están preñadas?'];return r}
     if(tiene(q,/VACIA/)){const l=S.servicios.filter(s=>+s.temporada===tAct||s.estado==='Vacía').filter(s=>s.estado==='Vacía').map(s=>findByName(s.madre)).filter(x=>x&&x.estado==='Activo');
       const u=[...new Map(l.map(x=>[x.id,x])).values()];r.txt=u.length?`Hay ${plural(u.length,'madre vacía','madres vacías')}.`:'No hay madres vacías cargadas.';r.cards=u;r.sug=['¿Quiénes están preñadas?'];return r}
-    if(tiene(q,/PRENAD|PARTO|PARIR|PAREN|PARE |PARIDA/)){let l=S.servicios.filter(s=>s.estado==='Preñada'&&findByName(s.madre)?.estado!=='Muerto').sort((a,b)=>(a.fpp||'9').localeCompare(b.fpp||'9'));
+    if(tiene(q,/PRENAD|PARTO|PARIR|PAREN|PARE |PARIDA/)){const esPen=s=>findByName(s.madre)?.categoria==='Pensionadas';let l=S.servicios.filter(s=>s.estado==='Preñada'&&findByName(s.madre)?.estado!=='Muerto'&&!esPen(s)).sort((a,b)=>(a.fpp||'9').localeCompare(b.fpp||'9'));const lPen=S.servicios.filter(s=>s.estado==='Preñada'&&esPen(s)).sort((a,b)=>(a.fpp||'9').localeCompare(b.fpp||'9'));
       const y=(norm(q).match(/\b(20\d\d)\b/)||[])[1]||(tiene(q,/ESTE ANO|ESTA TEMPORADA/)?String(tAct):'');if(y)l=l.filter(s=>+s.temporada===+y||(s.fpp||'').startsWith(y));
       if(y&&+y<tAct)return responder('parieron temporada '+y); // un año que ya pasó: los partos de ese año
       if(y&&!l.length){r.txt=`No hay preñadas que paran en ${y}.`;return r}
-      r.txt=l.length?`Hay ${plural(l.length,'preñada','preñadas')}${y?' que paren en '+y:''}. La próxima en parir es ${l[0].madre}${l[0].fpp?' ('+fmt(l[0].fpp)+', faltan '+diff(l[0].fpp,hoy())+' días)':''}.`:'No hay ninguna preñada cargada.';
+      r.txt=(l.length?`Hay ${plural(l.length,'preñada','preñadas')}${y?' que paren en '+y:''}. La próxima en parir es ${l[0].madre}${l[0].fpp?' ('+fmt(l[0].fpp)+', '+(d=>d<0?'ya pasó la fecha hace '+(-d)+' días':d===0?'es hoy':'faltan '+d+' días')(diff(l[0].fpp,hoy()))+')':''}.`:'No hay ninguna preñada cargada.')+(lPen.length&&!y?` Aparte, de los pensionados hay ${plural(lPen.length,'preñada','preñadas')}: ${lPen.map(s=>s.madre+(s.fpp?' ('+fmt(s.fpp)+')':'')).join(', ')}.`:'');
       r.cards=l.map(s=>findByName(s.madre)).filter(Boolean);r.meta=Object.fromEntries(l.map(s=>[findByName(s.madre)?.id,`${s.padrillo||'—'}${s.fpp?' · parto '+fmt(s.fpp):''}`]));
       r.sug=['¿Qué hay que hacer esta semana?',l[0]?`¿Cuántos hijos tiene ${l[0].madre}?`:''];return r}
     {const tipos=[['ANEMIA','Anemia'],['VACUN','Vacuna'],['MUELA','Muelas'],['INFLUENZA','Influenza'],['CASTR','Castración'],['ADENITIS','Adenitis'],['TETANO','Tétano'],['RINONEUMONITIS','Rinoneumonitis'],['ENCEFALO','Encéfalo'],['SALMONELA','Salmonela'],['VETERINAR','Veterinario'],['LESION','Lesión'],['ENFERM','Enfermedad'],['ANALISIS','Análisis'],['ESTUDIO','Estudios'],['REVISION','Revisión'],['DESPARAS','Desparasitación'],['MUELA','Muelas']].find(([k])=>tiene(q,new RegExp(k))&&(!['DESPARAS','MUELA'].includes(k)||tiene(q,/ULTIM|CUANDO FUE|CUANDO SE|HISTORIAL/)));
@@ -766,7 +767,7 @@ function respuestasBase(q0){
       if(l[0])r.txt+=` Hace más tiempo: ${l[0].nombre} (${sueltoAgarrado(l[0]).dias} días).`;
       r.cards=l;r.meta=Object.fromEntries(l.map(x=>[x.id,trabajoLinea(x)]));r.sug=[ag&&!su?'¿Quiénes están sueltos?':'¿Quiénes están agarrados?','¿Qué hay que hacer esta semana?'];return r}
     // camada de un año: "camada 2024", "los que nacieron en 2025"
-    {const m=norm(q).match(/(CAMADA|NACIERON EN|NACIDOS EN|POTRILLOS|POTRILLOS DE|DEL|DE) (20\d\d)/);if(m&&tiene(q,/CAMADA|NACI|POTRILL/)){const y=+m[2],l=S.caballos.filter(x=>+x.camada===y).sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
+    {const m=norm(q).match(/(CAMADA|NACIERON EN|NACIDOS EN|POTRILLOS|POTRILLOS DE|DEL|DE) (20\d\d)/);if(m&&tiene(q,/CAMADA|NACI|POTRILL/)){const y=+m[2],l=S.caballos.filter(x=>x.categoria!=='Pensionadas'&&+x.camada===y).sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
       const viv=l.filter(x=>x.estado==='Activo'),ma=viv.filter(x=>x.sexo==='Macho').length,he=viv.filter(x=>x.sexo==='Hembra').length;
       r.txt=l.length?`Camada ${y}: ${plural(l.length,'potrillo','potrillos')}, ${viv.length} vivos hoy${ma||he?' ('+[ma?plural(ma,'macho','machos'):'',he?plural(he,'hembra','hembras'):''].filter(Boolean).join(' y ')+')':''}.`:`No hay caballos de la camada ${y}.`;r.cards=l.sort(ordenHijos);return r}}
     // últimos eventos en general
@@ -915,3 +916,61 @@ NAV.rehacer['p:Asistente']=pantallaAsistente;
 .anueva{align-self:center;margin-top:6px;font-weight:600;border:0;background:none;color:var(--muted);cursor:pointer}
 .aform{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface)}
 .aform input{flex:1;border-radius:24px}`;document.head.appendChild(st)}
+
+/* ================= Preguntas nuevas (Tomás, 14/12/2026: "hay un montón de preguntas que no responde") =================
+   Pensionados, cuántos hay en la quinta, quiénes están en doma, la camada de este año, nacidos en un mes,
+   cómo vienen las desparasitaciones por grupo, machos/hembras de una camada, capados, a quién se vendió, qué le pasó a un caballo. */
+const MESES_Q=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+const esPension=x=>x.categoria==='Pensionadas';
+function respuestasExtra(qc,q0){const nq=sinTildes(qc),r={txt:'',cards:[],sug:[]},tAct=+S.config.temporada||new Date().getFullYear();
+  const ent=quienes(qc),c=(ent.find(e=>e.c)||{}).c;
+  const propios=()=>activos().filter(x=>!fuera(x)),pen=()=>activos().filter(esPension);
+  // a quién se vendió
+  if(c&&/COMPRO|COMPRADOR|A QUIEN SE (LA |LO )?VENDI|QUIEN SE (LA|LO) LLEVO/.test(nq)){
+    r.txt=c.estado==='Vendido'?`${c.nombre}: ${bajaTxt(c)}${c.bajaPrecio?', en '+c.bajaPrecio:''}.${c.bajaComprador?'':' No está cargado a quién.'}${c.bajaObs?' '+c.bajaObs+'.':''}`:`${c.nombre} no figura como vendido${c.sexo==='Hembra'?'a':''}: está en ${c.categoria}.`;r.cards=[c];return r}
+  // qué le pasó / cómo está un caballo: lo último que se le cargó
+  if(c&&/QUE LE PASO|QUE TIENE|QUE LE (HICIERON|CARGARON)|NOVEDAD|ULTIMO QUE|COMO ESTA (LA|EL)\b/.test(nq)){
+    const ev=S.eventos.filter(e=>e.caballoId===c.id).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).slice(0,4);
+    r.txt=`${c.nombre}${c.estado!=='Activo'?' ('+bajaTxt(c)+')':' está en '+c.categoria+(c.lugar?', '+c.lugar:'')}.`+(c.obs?' '+c.obs+'.':'')+(ev.length?' Lo último: '+ev.map(e=>fmt(e.fecha)+' '+(e.detalle||e.tipo)+(e.obs?' ('+e.obs+')':'')).join(' · ')+'.':' No tiene eventos cargados.');r.cards=[c];return r}
+  // pensionados
+  if(!c&&/PENSION|PISTONE|PASTOREO|NO SON (NUESTROS|MIOS)/.test(nq)){const l=pen().sort(sortCab);
+    if(!l.length){r.txt='No hay pensionados cargados.';return r}
+    const due={};for(const x of l){const k=x.dueno||'sin dueño cargado';due[k]=(due[k]||0)+1}
+    const vs=new Set(l.map(x=>norm(x.nombre))),pp=S.servicios.filter(s=>s.estado==='Preñada'&&vs.has(norm(s.madre))).sort((a,b)=>(a.fpp||'9').localeCompare(b.fpp||'9'));
+    const nac=l.filter(x=>x.nac&&x.nac>=addDays(hoy(),-120)).sort((a,b)=>b.nac.localeCompare(a.nac));
+    r.txt=(/QUE SON|QUE ES|QUE SIGNIFICA/.test(nq)?'Los pensionados son caballos que no son tuyos: están en pastoreo en la quinta y se cobra por eso. No cuentan como caballos propios, pero sus partos (y su sanidad) se vigilan. ':'')+
+      `Hay ${plural(l.length,'pensionado','pensionados')}: ${Object.entries(due).map(([k,n])=>n+' de '+k).join(', ')}.`+
+      (pp.length?` Preñadas: ${pp.map(s=>s.madre+(s.fpp?' (pare el '+fmt(s.fpp)+')':'')).join(', ')}.`:'')+(nac.length?` Nacieron acá: ${nac.map(x=>x.nombre+' ('+fmt(x.nac)+')').join(', ')}.`:'');
+    r.cards=l;return r}
+  // cuántos hay en la quinta
+  if(/QUINTA|EN EL CAMPO|EN TOTAL|TODOS LOS CABALLOS QUE HAY/.test(nq)&&/CUANT|HAY|TOTAL/.test(nq)){const pr=propios(),dm=pr.filter(x=>x.categoria==='Doma'),aca=pr.filter(x=>x.categoria!=='Doma'),pe=pen(),af=activos().filter(x=>afuera(x));
+    r.txt=`En la quinta hay ${aca.length+pe.length} caballos: ${aca.length} tuyos y ${pe.length} pensionados.`+(dm.length?` Además tenés ${dm.length} en doma (${[...new Set(dm.map(x=>x.lugar).filter(Boolean))].join(', ')||'afuera'}).`:'')+(af.length?` Y ${af.map(x=>x.nombre).join(', ')} afuera.`:'')+` En total, tuyos: ${pr.length}.`;r.cards=[];return r}
+  // en doma (sin confundirse con el "padrillo de la doma")
+  if(/\bDOMA\b/.test(nq)&&!/PADRILLO|HIJ|PRENO/.test(nq)&&/CUANT|QUIEN|CUALES|ESTAN|HAY|LISTA/.test(nq)){const l=activos().filter(x=>x.categoria==='Doma').sort(sortCab);
+    r.txt=l.length?`Hay ${plural(l.length,'caballo','caballos')} en doma${(d=>d?' con '+d:'')([...new Set(l.map(x=>x.domador).filter(Boolean))].join(' y '))}${(g=>g?' en '+g:'')([...new Set(l.map(x=>x.lugar).filter(Boolean))].join(', '))}: ${l.map(x=>x.nombre).join(', ')}.`:'No hay caballos en doma.';r.cards=l;return r}
+  // la camada de este año
+  if(/CAMADA/.test(nq)&&/ESTE ANO|ESTA TEMPORADA|ACTUAL|NUEVA|DE AHORA/.test(nq)&&!/\b20\d\d\b/.test(nq))return responderUna('camada '+tAct);
+  // nacidos en un mes
+  {const mi=MESES_Q.findIndex(m=>nq.includes(m));if(mi>=0&&/NACI|PARIO|PARIERON|PARTO/.test(nq)){const ym=(nq.match(/\b(20\d\d)\b/)||[])[1];const h=new Date(hoy()+'T12:00:00');
+    const y=ym?+ym:(mi<=h.getMonth()?h.getFullYear():h.getFullYear()-1),pre=`${y}-${String(mi+1).padStart(2,'0')}`;
+    const l=S.caballos.filter(x=>(x.nac||'').startsWith(pre)).sort((a,b)=>a.nac.localeCompare(b.nac)),mios=l.filter(x=>!esPension(x)),pe=l.filter(esPension);
+    r.txt=l.length?`En ${MESES_Q[mi].toLowerCase()} de ${y} ${mios.length?`nacieron ${mios.map(x=>x.nombre+' ('+[x.sexo&&x.sexo.toLowerCase(),fmt(x.nac)].filter(Boolean).join(', ')+')').join(', ')}`:'no nació ninguno tuyo'}.${pe.length?` De los pensionados: ${pe.map(x=>x.nombre+' ('+fmt(x.nac)+')').join(', ')}.`:''}`:`En ${MESES_Q[mi].toLowerCase()} de ${y} no nació ninguno.`;r.cards=l;return r}}
+  // machos / hembras de una camada
+  {const ym=(nq.match(/\b(20\d\d)\b/)||[])[1];if(ym&&/CAMADA|NACID|POTRILL/.test(nq)&&/MACHO|HEMBRA|POTRANCA|POTRILLOS MACHO/.test(nq)){const sx=/HEMBRA|POTRANCA/.test(nq)?'Hembra':'Macho';
+    const l=S.caballos.filter(x=>+x.camada===+ym&&!esPension(x)&&x.sexo===sx).sort((a,b)=>(a.nac||'9').localeCompare(b.nac||'9'));
+    r.txt=l.length?`${sx==='Macho'?'Machos':'Hembras'} de la camada ${ym}: ${l.map(x=>x.nombre+(x.estado!=='Activo'?' ('+x.estado.toLowerCase()+')':'')).join(', ')}.`:`No hay ${sx==='Macho'?'machos':'hembras'} en la camada ${ym}.`;r.cards=l;return r}}
+  // capados
+  if(/CAPA|CASTRA/.test(nq)){const ym=(nq.match(/\b(20\d\d)\b/)||[])[1];const ev=S.eventos.filter(e=>e.tipo==='Castración').map(e=>({e,x:byId(e.caballoId)})).filter(o=>o.x&&(!ym||+o.x.camada===+ym)).sort((a,b)=>a.e.fecha.localeCompare(b.e.fecha));
+    const meses=o=>o.x.nac?Math.round(diff(o.e.fecha,o.x.nac)/30.44):null;
+    r.txt=ev.length?`Capados${ym?' de la camada '+ym:''}: ${ev.map(o=>o.x.nombre+' el '+fmt(o.e.fecha)+(meses(o)!=null?' ('+meses(o)+' meses)':'')).join(', ')}.`+(!ym?'':(l=>l.length?` Sin capar todavía: ${l.map(x=>x.nombre).join(', ')}.`:'')(activos().filter(x=>+x.camada===+ym&&x.sexo==='Macho'&&!esPension(x)&&!S.eventos.some(e=>e.caballoId===x.id&&e.tipo==='Castración')))):`No hay castraciones cargadas${ym?' de la camada '+ym:''}.`;
+    r.cards=ev.map(o=>o.x);return r}
+  // cómo vienen las desparasitaciones (por grupo)
+  if(/DESPARASIT/.test(nq)&&/CUANDO|VENCE|VENCI|FALTA|TOCA|COMO (ESTA|VAN|VIENE|ESTAMOS)|ESTAMOS|QUIEN/.test(nq)&&!c){
+    const G=[['Potrillos',/POTRILL/],['Hechura',/HECHURA/],['Jugadores',/JUGADOR/],['Madres',/MADRE|YEGUAS MADRE/],['Descanso',/DESCANSO/],['Pensionadas',/PENSION/]];
+    const pedidos=G.filter(([,re])=>re.test(nq)),usar=pedidos.length?pedidos:G.filter(([k])=>k!=='Pensionadas');const lin=[];let cards=[];
+    for(const [cat] of usar){const l=activos().filter(x=>x.categoria===cat&&enCampo(x));if(!l.length)continue;cards=cards.concat(l);
+      const g={};for(const x of l){const s=estadoSan(x,'Desparasitación');const k=s.p||'';(g[k]=g[k]||{s,n:0}).n++}
+      const partes=Object.entries(g).sort((a,b)=>(a[0]||'9').localeCompare(b[0]||'9')).map(([k,{s,n}])=>!k?`${n} sin dato`:`${n} ${s.d<0?'vencida hace '+(-s.d)+' días':s.d===0?'vence hoy':'vence el '+fmt(k)+' (faltan '+s.d+' días)'}`);
+      lin.push(`${cat==='Pensionadas'?'Pensionados':cat}: ${partes.join(' · ')}`)}
+    r.txt=lin.length?'Desparasitación — '+lin.join('. ')+'.':'No hay caballos en ese grupo.';r.cards=cards;return r}
+  return null}
