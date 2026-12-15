@@ -96,6 +96,9 @@
   window.DC_ASISTENTE={estado:()=>rpcA('asistente_estado'),activar:()=>rpcA('asistente_activar'),apagar:()=>rpcA('asistente_apagar'),
     registro:async()=>{const {data,error}=await sb.from('asistente_registro').select('n,cuando,accion,coleccion,id,nota,despues,antes').order('n',{ascending:false}).limit(20);if(error)throw error;return data||[]}};
 
+  /* ---------- Plata: ¿este usuario la puede ver? (ver supabase/plata.sql; si no está instalado, no) ---------- */
+  window.DC_PUEDE_PLATA=()=>rpcA('puede_plata');
+
   /* ---------- notificaciones en el celular (Web Push) ---------- */
   const b64u=s=>{const b=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,ch=>ch.charCodeAt(0))};
   const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');

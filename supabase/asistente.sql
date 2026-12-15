@@ -106,7 +106,7 @@ as $$
 begin
   perform public.asistente_controlar();
   return query select r.coleccion, r.id, r.data from public.registros r
-    where not r.borrado and r.coleccion in ('caballos', 'eventos', 'servicios', 'padrillos', 'notas', 'config');
+    where not r.borrado and r.coleccion in ('caballos', 'eventos', 'servicios', 'padrillos', 'notas', 'config', 'plata');
 end $$;
 revoke all on function public.asistente_leer() from public;
 grant execute on function public.asistente_leer() to anon, authenticated;
@@ -126,7 +126,7 @@ begin
   for x in select * from jsonb_array_elements(p_cambios) loop
     acc := x ->> 'accion'; col := x ->> 'coleccion'; did := x ->> 'id'; datos := coalesce(x -> 'data', '{}'::jsonb);
     if did is null or did !~ '^[A-Za-z0-9_-]{1,80}$' then raise exception 'Identificador inválido: %', did; end if;
-    if col not in ('caballos', 'eventos', 'servicios', 'padrillos', 'notas') then raise exception 'No puede tocar %', col; end if;
+    if col not in ('caballos', 'eventos', 'servicios', 'padrillos', 'notas', 'plata') then raise exception 'No puede tocar %', col; end if;
     if jsonb_typeof(datos) <> 'object' then raise exception 'Datos inválidos en %/%', col, did; end if;
 
     if acc = 'crear' then

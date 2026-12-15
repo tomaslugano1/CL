@@ -248,6 +248,8 @@ EXTRA_ACTS.pushProbar=async()=>{const m=$('#not-msg');if(m)m.textContent='Mandan
    config.ajustes para no repetirse. Así se corrigen datos sin tocar la base a mano. */
 const AJUSTES={
   // Los ajustes ya aplicados en los datos reales se sacan del código (quedan anotados en config.ajustes y no vuelven a correr).
+  // 15/12: la 25 es "la 25" nada más (Tomás). "Avispa" es como le dice Martín, el herrero: se le saca el apodo.
+  'dic-25-sin-apodo':async()=>{const c=S.caballos.find(x=>x.id==='c-25');if(c&&c.apodo)await db.collection('caballos').doc(c.id).update({apodo:''})},
   // 11/11: herrero del 26/10/2026 que contó Tomás. Herrada = desvase + herraduras (un 2x1), con el precio de la herrada.
   // Lote apretar: China, Moria, Wanda, Susana, Vedette y Graciela. Y Marimorena, Contienda y Alegra (las tres desvasadas el 10/10).
   // La China tenía un desvase cargado por error con fecha de hoy (11/11): se borra, porque va la herrada del 26/10.
