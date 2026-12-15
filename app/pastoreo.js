@@ -132,7 +132,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0E0E0E';x.fillRect(0,0,W,120);await logoFicha(x,M);
   x.textBaseline='middle';x.fillStyle='#fff';x.font='600 30px '+SAN;x.letterSpacing='6px';x.fillText('DOÑA CECILIA',M+110,62);x.textAlign='right';x.font='500 22px '+SAN;x.letterSpacing='3px';x.fillText('PASTOREO',W-M,62);x.letterSpacing='0px';x.textAlign='left';x.textBaseline='alphabetic';
-  x.fillStyle='#111';x.font='700 56px '+SER;x.fillText(q.dueno,M,215);x.fillStyle=G;x.font='500 28px '+SAN;x.fillText('Cobro del pastoreo · del '+R.periodo,M,262);
+  x.fillStyle='#111';x.font='700 56px '+SER;x.fillText('Pastoreo al '+fmt(hoy()),M,215);x.fillStyle=G;x.font='500 28px '+SAN;x.fillText('Período del '+R.periodo,M,262);
   let y=300;const kp=[['A PAGAR AL '+pastDD(q.fin),pastPlata(q.total),true],['POR MES',pastPlata(q.mensual)],['CABALLOS',String(q.caballos)+(q.crias?' + '+q.crias+' crías':'')]];const kw=(TW-2*16)/3;
   kp.forEach(([a,b,fuerte],i)=>{const bx=M+i*(kw+16);x.fillStyle=fuerte?V:CL;x.beginPath();x.roundRect(bx,y,kw,128,14);x.fill();x.fillStyle=fuerte?'#cfdccb':G;x.font='600 19px '+SAN;x.letterSpacing='2px';x.fillText(a,bx+22,y+42);x.letterSpacing='0px';
     x.fillStyle=fuerte?'#fff':'#111';let fs=38;x.font='700 38px '+SAN;while(x.measureText(b).width>kw-40&&fs>22){fs-=2;x.font=`700 ${fs}px ${SAN}`}x.fillText(b,bx+22,y+98)});
@@ -141,13 +141,13 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
     for(const f of filas){x.fillStyle='#111';x.font='600 29px '+SAN;x.fillText(f.a,M+8,y+44);x.fillStyle=G;x.font='400 24px '+SAN;x.fillText(f.b,M+8,y+78);
       x.textAlign='right';x.fillStyle='#111';x.font='600 29px '+SAN;x.fillText(f.c,W-M-8,y+58);x.textAlign='left';y+=RH;x.fillStyle='#E4E4E0';x.fillRect(M,y,TW,1)}
     x.fillStyle=CL;x.fillRect(M,y+1,TW,64);x.fillStyle='#111';x.font='700 29px '+SAN;x.fillText(tot[0],M+14,y+43);x.textAlign='right';x.fillText(tot[1],W-M-14,y+43);x.textAlign='left';y+=70};
-  bloque('Este cobro',R.cobro,['Total a pagar',pastPlata(q.total)]);
-  bloque('Tus caballos, por mes',R.caballos,['Total por mes',pastPlata(q.mensual)]);
+  bloque('Cobro',R.cobro,['Total a pagar',pastPlata(q.total)]);
+  bloque('Caballos, por mes',R.caballos,['Total por mes',pastPlata(q.mensual)]);
   x.fillStyle=G;x.font='400 23px '+SAN;x.fillText(pie,M,y+50);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
 
-function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo · ${q.dueno}*`,`Cobro del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`];
+function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`];
   for(const f of R.cobro)o.push(`• ${f.a} (${f.b}): ${f.c}`);o.push('',`*Por mes: ${pastPlata(q.mensual)}*`);
   for(const f of R.caballos)o.push(`• ${f.a}${f.c!=='—'?' ('+f.b+')':' · '+f.b}`);o.push('','_Incluye pastoreo, desvase de las yeguas y curaciones. Veterinaria aparte._');return o.join('\n')}
 
