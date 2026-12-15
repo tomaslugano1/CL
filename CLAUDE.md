@@ -42,3 +42,8 @@ SIEMPRE, sin que lo pida: todo lo que cuenta va a la app **y** al Sheet en el mi
 - El repo es público: no subir datos de la quinta (fotos, planillas, PDFs, SQL con datos).
 - Netlify publica solo con `[publicar]` en el mensaje del commit (cada publicación cuesta créditos).
 - No crear la cuenta de Martín en la app. No abrir PRs si no lo pide.
+
+## Plata (gastos, ingresos y cuentas) — app/plata.js, supabase/plata.sql
+- La ven solo los mails anotados en `plata_acceso` (Tomás, Francisco y Juan). Los mails no van al repo.
+- Los números (sueldos, gastos, ventas) van en la colección `plata` de la app, nunca al repo. Se cargan con `asistente_cargar` (coleccion 'plata').
+- Ventas en dólares: a la cotización del día que se cobra cada cuota.
