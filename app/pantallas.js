@@ -68,6 +68,7 @@ function vCaballos(){
    ${conCamadas&&camadas.length>1?`<div class="tabs">${[['','Todas'],...camadas.map(y=>[y,'Camada '+y])].map(([k,t])=>`<button class="${(UI.subCam||'')==k?'on':''}" data-act="subcam" data-v="${k}">${t}</button>`).join('')}</div>`:''}
    ${cat==='__bajas'?`<div class="tabs">${[['','Todas'],['Vendido','Vendidos'],['Muerto','Muertos'],['Otros','Otros']].map(([k,t])=>`<button class="${bt===k?'on':''}" data-act="btab" data-v="${k}">${t}</button>`).join('')}</div>`:''}
    ${madresTabs?`<div class="tabs">${[['Madres','Madres'],['Receptoras','Receptoras']].map(([k,t])=>`<button class="${cat===k?'on':''}" data-act="fcat" data-v="${k}">${t}</button>`).join('')}</div>`:''}
+   ${cat==='Pensionadas'&&!sel&&!q&&typeof tarjetaPastoreo==='function'?tarjetaPastoreo():''}
    ${sel?`<p class="note">Tocá los caballos que querés mover. Después elegí la categoría o el lugar nuevo.</p>`:''}
    <div class="hcards">${l.map(c=>{const e=edad(c.nac);const ds=['Desparasitación','Desvasada'].map(t=>estadoSan(c,t));
      const meta=[e!==null?(e?e+(e===1?' año':' años'):(m=>m?m+(m===1?' mes':' meses'):'recién nacido')(Math.floor(diff(hoy(),c.nac)/30.44))):'',cat===c.categoria?'':c.categoria,c.camada?'Camada '+c.camada:'',c.venta&&cat!=='__venta'?'A la venta':'',enDescanso(c)?textoDescanso(c).linea:(trabajoLinea(c)),c.estado!=='Activo'?c.estado+(c.bajaFecha?' '+fmt(c.bajaFecha):'')+(c.bajaPrecio?' · '+c.bajaPrecio:'')+(c.bajaComprador?' · a '+c.bajaComprador:''):''].filter(Boolean).join(' · ');
