@@ -133,13 +133,14 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   const me=document.createElement('canvas').getContext('2d');
   const corta=(t,font,w)=>{me.font=font;let s=t;while(me.measureText(s).width>w&&s.length>4)s=s.slice(0,-2);return s===t?s:s.replace(/\s*\S?$/,'')+'…'};
   const ap=(q.dueno.split(' ').pop()||'').toUpperCase(),nombre=n=>n.replace(new RegExp(' \\('+ap+'\\)','i'),'').replace(new RegExp('\\s+(PENSIONAD[OA]S?|'+ap+')\\b','gi'),'').replace(/^CRÍA DE /i,'Cría de ');
-  const H=120+150+170+(64+(F.length+1)*RH)+(64+(R.cobro.length+1)*RH+16)+(R.trabajos.length?64+R.trabajos.length*RH:0)+110+70;
+  const H=120+150+170+(64+F.length*RH)+(64+(R.cobro.length+1)*RH+16)+(R.trabajos.length?64+R.trabajos.length*RH:0)+110+70;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0E0E0E';x.fillRect(0,0,W,120);await logoFicha(x,M);
   x.textBaseline='middle';x.fillStyle='#fff';x.font='600 30px '+SAN;x.letterSpacing='6px';x.fillText('DOÑA CECILIA',M+110,62);x.textAlign='right';x.font='500 22px '+SAN;x.letterSpacing='3px';x.fillText('PASTOREO',W-M,62);x.letterSpacing='0px';x.textAlign='left';x.textBaseline='alphabetic';
   x.fillStyle='#111';x.font='700 54px '+SER;x.fillText('Pastoreo al '+fmt(hoy()),M,208);x.fillStyle=G;x.font='500 27px '+SAN;x.fillText('Período del '+R.periodo,M,252);
-  let y=286;const kp=[['A PAGAR AL '+pastDD(q.fin),pastPlata(q.total),true],['POR MES',pastPlata(q.mensual)],['CABALLOS',String(q.caballos)+(q.crias?' + '+q.crias+' crías':'')]];const kw=(TW-2*16)/3;
-  kp.forEach(([a,b,fuerte],i)=>{const bx=M+i*(kw+16);x.fillStyle=fuerte?V:CL;x.beginPath();x.roundRect(bx,y,kw,124,14);x.fill();x.fillStyle=fuerte?'#cfdccb':G;x.font='600 19px '+SAN;x.letterSpacing='2px';x.fillText(a,bx+22,y+40);x.letterSpacing='0px';
+  let y=286;// Tomás, 15/12: sin "por mes" (desde enero es siempre el mismo y este mes confunde): el total grande y cuántos caballos
+  const kp=[['TOTAL A PAGAR AL '+fmt(q.fin),pastPlata(q.total),true],['CABALLOS',String(q.caballos)+(q.crias?' + '+q.crias+' crías':'')]],kws=[(TW-16)*0.64,(TW-16)*0.36];
+  kp.forEach(([a,b,fuerte],i)=>{const kw=kws[i],bx=M+(i?kws[0]+16:0);x.fillStyle=fuerte?V:CL;x.beginPath();x.roundRect(bx,y,kw,124,14);x.fill();x.fillStyle=fuerte?'#cfdccb':G;x.font='600 19px '+SAN;x.letterSpacing='2px';x.fillText(a,bx+22,y+40);x.letterSpacing='0px';
     x.fillStyle=fuerte?'#fff':'#111';let fs=38;x.font='700 38px '+SAN;while(x.measureText(b).width>kw-40&&fs>22){fs-=2;x.font=`700 ${fs}px ${SAN}`}x.fillText(b,bx+22,y+94)});
   y+=124+46;
   const titulo=(n,t)=>{x.fillStyle='#9aa894';x.font='700 28px '+SAN;x.fillText(n,M,y+20);x.fillStyle=V;x.fillText(t,M+34,y+20);y+=40;x.fillStyle=V;x.fillRect(M,y,TW,2);y+=2};
@@ -148,16 +149,16 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
     x.textAlign='right';x.fillStyle=o.gris?'#999':'#111';x.font=(o.gris?'400 ':'600 ')+'26px '+SAN;x.fillText(c,W-M-8,yy);x.textAlign='left';y+=RH;x.fillStyle='#E4E4E0';x.fillRect(M,y-1,TW,1)};
   const total=(a,c)=>{x.fillStyle=CL;x.fillRect(M,y,TW,RH);x.fillStyle='#111';x.font='700 27px '+SAN;x.fillText(a,M+14,y+RH/2+10);x.textAlign='right';x.fillText(c,W-M-14,y+RH/2+10);x.textAlign='left';y+=RH};
   titulo('1','Caballos');
-  for(const f of F){const cria=!!f.cria;fila(nombre(f.a.replace('↳ ','')),cria?'al pie · incluida':f.b.replace(/ · \d+ × .*/,'').replace(', hembra','').replace(', macho','').replace('pare aprox. el','pare el'),cria?'—':f.c,{gris:cria,ind:cria,wa:cria?280:300})}
-  total('Por mes',pastPlata(q.mensual));y+=46;
+  for(const f of F){const cria=!!f.cria;fila(nombre(f.a.replace('↳ ','')),cria?'al pie · incluida':f.b.replace(/ · \d+ × .*/,'').replace(', hembra','').replace(', macho','').replace('pare aprox. el','pare el'),'',{gris:cria,ind:cria,wa:cria?280:300,wb:600})}
+  y+=46;
   titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:430,xb:M+470,wb:300});total('Total a pagar',pastPlata(q.total));y+=16;
   if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,t.c,{wa:330,xb:M+360,wb:480})}
   x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
 
-function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`,`Por mes: ${pastPlata(q.mensual)}`,'','*Caballos*'];
-  for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')} — ${f.c}`);
+function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`,'','*Caballos*'];
+  for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')}`);
   o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
   if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b} (${t.c})`)}
   o.push('','_Incluye pastoreo, desvase de las yeguas y curaciones. Veterinaria y productos, aparte._');return o.join('\n')}
