@@ -7,15 +7,15 @@
    - Tarifas, qué incluye y qué va aparte (los trabajos del período: el desvase de las yeguas va incluido).
    Se manda por WhatsApp como imagen (igual que los otros cuadros) o como texto.
    Las tarifas y "cobrado hasta" se guardan en la configuración de la app (no en el código: el repo es público). */
-const PAST_CATS=[['prenada','Yegua preñada'],['ultimo','Yegua preñada, último mes antes de parir'],['cria','Yegua con cría al pie'],['vacia','Yegua vacía o caballo a descanso'],['polo','Caballo de polo en training'],['destete','Destete con ración']];
+const PAST_CATS=[['prenada','Yegua preñada'],['ultimo','Yegua preñada, último mes antes de parir'],['cria','Yegua con cría al pie'],['vacia','Yegua vacía'],['descanso','Descanso'],['polo','Caballo de polo en training'],['destete','Destete con ración']];
 const PAST_TXT=Object.fromEntries(PAST_CATS);
-const PAST_CORTO={prenada:'Preñada',ultimo:'Preñada, último mes',cria:'Con cría al pie',vacia:'Vacía / descanso',polo:'Polo · en training',destete:'Destete con ración'};
-const PAST_INCLUYE='pastoreo, cuidado diario, desvase de las yeguas y curaciones generales';
+const PAST_CORTO={prenada:'Preñada',ultimo:'Preñada, último mes',cria:'Con cría al pie',vacia:'Vacía',descanso:'Descanso',polo:'Polo · en training',destete:'Destete con ración'};
+const PAST_INCLUYE='pastoreo, cuidado diario, desvase de las yeguas madres y curaciones generales';
 const PAST_APARTE='tratamientos y productos veterinarios (desparasitarios, vacunas, medicamentos) y desvase de destetes';
 const pastCfg=()=>S.config.pastoreo||{};
 // número escrito a la argentina: "112,50", "1.215,50" o "112.5" (en el iPhone el teclado pone coma: Tomás, 15/12)
 const pastNum=t=>{t=String(t||'').trim().replace(/\s|U\$S|\$/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return +t};
-const pastTar=()=>{const t0=pastCfg().tarifas;if(!t0)return null;const t={...t0,polo:+t0.polo>0?t0.polo:t0.vacia};return PAST_CATS.every(([k])=>+t[k]>0)?t:null};
+const pastTar=()=>{const t0=pastCfg().tarifas;if(!t0)return null;const t={...t0,polo:+t0.polo>0?t0.polo:t0.vacia,descanso:+t0.descanso>0?t0.descanso:t0.vacia};return PAST_CATS.every(([k])=>+t[k]>0)?t:null};
 const pastMon=()=>pastCfg().moneda||'U$S';
 const pastPlata=v=>pastMon()+' '+(Math.round(v*100)/100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pastDD=f=>fmt(f).slice(0,5);
@@ -153,7 +153,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   y+=46;
   titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:430,xb:M+470,wb:300});total('Total a pagar',pastPlata(q.total));y+=16;
   if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,t.c,{wa:330,xb:M+360,wb:480})}
-  x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
+  x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
 
@@ -161,12 +161,12 @@ function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*
   for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')}`);
   o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
   if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b} (${t.c})`)}
-  o.push('','_Incluye pastoreo, desvase de las yeguas y curaciones. Veterinaria y productos, aparte._');return o.join('\n')}
+  o.push('','_Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte._');return o.join('\n')}
 
 /* ---- Tarifas (una sola vez; se pueden cambiar cuando haga falta) ---- */
 function pantallaTarifas(){const c=pastCfg(),t=c.tarifas||{},ch=c.cobradoHasta||{},du=[...pastDuenos().keys()];
   pantalla('Tarifas de pastoreo',`<p class="small muted">Precio por mes y por animal. La cría al pie va incluida en el de la madre.</p>
-   <div class="form">${PAST_CATS.map(([k,v])=>`<label class="full">${v}<input id="pt-${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="ej: 112,50" value="${(v=>v!=null?String(v).replace('.',','):'')(t[k]??(k==='polo'?t.vacia:null))}"></label>`).join('')}
+   <div class="form">${PAST_CATS.map(([k,v])=>`<label class="full">${v}<input id="pt-${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="ej: 112,50" value="${(v=>v!=null?String(v).replace('.',','):'')(t[k]??(k==='polo'||k==='descanso'?t.vacia:null))}"></label>`).join('')}
    <label>Moneda<input id="pt-mon" value="${esc(c.moneda||'U$S')}"></label>
    <label class="full">Incluye<textarea id="pt-inc">${esc(c.incluye||PAST_INCLUYE)}</textarea></label>
    <label class="full">Aparte (se cobra al costo)<textarea id="pt-apa">${esc(c.aparte||PAST_APARTE)}</textarea></label>
