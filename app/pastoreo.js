@@ -13,6 +13,8 @@ const PAST_CORTO={prenada:'Preñada',ultimo:'Preñada, último mes',cria:'Con cr
 const PAST_INCLUYE='pastoreo, cuidado diario, desvase de las yeguas y curaciones generales';
 const PAST_APARTE='tratamientos y productos veterinarios (desparasitarios, vacunas, medicamentos) y desvase de destetes';
 const pastCfg=()=>S.config.pastoreo||{};
+// número escrito a la argentina: "112,50", "1.215,50" o "112.5" (en el iPhone el teclado pone coma: Tomás, 15/12)
+const pastNum=t=>{t=String(t||'').trim().replace(/\s|U\$S|\$/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return +t};
 const pastTar=()=>{const t=pastCfg().tarifas;return t&&PAST_CATS.every(([k])=>+t[k]>0)?t:null};
 const pastMon=()=>pastCfg().moneda||'U$S';
 const pastPlata=v=>pastMon()+' '+(Math.round(v*100)/100).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -154,7 +156,7 @@ function textoPastoreo(q){const t=pastTar(),o=[`*Pastoreo · ${q.dueno}*`,`_Doñ
 /* ---- Tarifas (una sola vez; se pueden cambiar cuando haga falta) ---- */
 function pantallaTarifas(){const c=pastCfg(),t=c.tarifas||{},ch=c.cobradoHasta||{},du=[...pastDuenos().keys()];
   pantalla('Tarifas de pastoreo',`<p class="small muted">Precio por mes y por animal. La cría al pie va incluida en el de la madre.</p>
-   <div class="form">${PAST_CATS.map(([k,v])=>`<label class="full">${v}<input id="pt-${k}" type="number" inputmode="decimal" step="0.01" min="0" value="${t[k]??''}"></label>`).join('')}
+   <div class="form">${PAST_CATS.map(([k,v])=>`<label class="full">${v}<input id="pt-${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="ej: 112,50" value="${t[k]!=null?String(t[k]).replace('.',','):''}"></label>`).join('')}
    <label>Moneda<input id="pt-mon" value="${esc(c.moneda||'U$S')}"></label>
    <label class="full">Incluye<textarea id="pt-inc">${esc(c.incluye||PAST_INCLUYE)}</textarea></label>
    <label class="full">Aparte (se cobra al costo)<textarea id="pt-apa">${esc(c.aparte||PAST_APARTE)}</textarea></label>
@@ -165,7 +167,7 @@ async function guardarPastoreo(p,msg){await db.doc('config/app').set({...S.confi
 
 EXTRA_ACTS.pastoreo=d=>{if(!pastTar()){pantallaTarifas();return}pantallaPastoreo(d.dueno)};
 EXTRA_ACTS.pastTarifas=()=>pantallaTarifas();
-EXTRA_ACTS.pastGuardar=async()=>{const t={};for(const [k] of PAST_CATS){const v=+document.getElementById('pt-'+k).value;if(!(v>0)){toast('Falta la tarifa de “'+PAST_TXT[k]+'”');return}t[k]=v}
+EXTRA_ACTS.pastGuardar=async()=>{const t={};for(const [k] of PAST_CATS){const v=pastNum(document.getElementById('pt-'+k).value);if(!(v>0)){toast('Falta la tarifa de “'+PAST_TXT[k]+'”');return}t[k]=v}
   const ch={...(pastCfg().cobradoHasta||{})};[...pastDuenos().keys()].forEach((d,i)=>{const v=document.getElementById('pt-ch-'+i)?.value||'';if(v)ch[d]=v;else delete ch[d]});
   try{await guardarPastoreo({tarifas:t,moneda:document.getElementById('pt-mon').value.trim()||'U$S',incluye:document.getElementById('pt-inc').value.trim(),aparte:document.getElementById('pt-apa').value.trim(),cobradoHasta:ch},'Tarifas guardadas')}catch(e){console.error(e);toast('No se pudo guardar.');return}
   const d=[...pastDuenos().entries()].find(([,l])=>l.some(c=>c.estado==='Activo'));if(d)pantallaPastoreo(d[0]);else navAtras()};
