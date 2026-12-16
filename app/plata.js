@@ -84,19 +84,19 @@ function platViene(dias=30){const h=hoy(),hasta=platMas(h,dias),filas=[];
     else if(!t){t=[...new Set(g.l.map(x=>(x.detalle||platRubro(x)).replace(/^Alquiler\s+.*/,'Alquiler').replace(/\s*\(.*\)$/,'').replace(/^Chico del parque.*/,'Parque').replace(/^ARBA.*/,'ARBA')))].join(' · ');const ms=[...new Set(g.l.map(x=>x.fecha.slice(0,7)))].sort();sub=(ms.length>1?platMesL(ms[0]+'-01')+' a '+platMesL(ms[ms.length-1]+'-01'):platMesL(ms[0]+'-01'))+' · a confirmar'}
     else if(/Cuota/i.test(t)&&m.cuenta){const n=platMovs().filter(x=>x.cuenta===m.cuenta&&/Cuota/i.test(x.detalle||'')).sort((a,b)=>a.fecha.localeCompare(b.fecha)).findIndex(x=>x.id===m.id)+1;t=platQuien(m)+' · '+n+'ª cuota';sub=(m.fecha<h?'atrasada · ':'')+(m.fecha.slice(0,4)!==h.slice(0,4)||+m.fecha.slice(8)===5?platMesL(m.fecha)+' '+m.fecha.slice(0,4):platDia(m.fecha))+' · '+(m.detalle||'').replace(/^Cuota\s+/,'')}
     else sub=(m.cuenta?m.cuenta+' · ':'')+platDia(m.fecha);
-    filas.push({f:g.f,emo:g.emo,t,sub,ing:g.ing,txt:(g.ing?'+ ':'− ')+(usd?platU(platSum(g.l,x=>+x.monto)):platCs(tot)==='0'?'$ 0':platC(tot)),pesos:tot,cuenta:m.cuenta,usd:usd?platSum(g.l,x=>+x.monto):0})}
+    filas.push({l:g.l,f:g.f,emo:g.emo,t,sub,ing:g.ing,txt:(g.ing?'+ ':'− ')+(usd?platU(platSum(g.l,x=>+x.monto)):platCs(tot)==='0'?'$ 0':platC(tot)),pesos:tot,cuenta:m.cuenta,usd:usd?platSum(g.l,x=>+x.monto):0})}
   // el herrero: lo hecho desde el último pago
-  const her=platHerrero();if(her.debe>0)filas.push({f:h,emo:'🔨',t:'Martín (herrero)',sub:her.que,ing:false,txt:'− '+platC(her.debe),pesos:her.debe});
+  const her=platHerrero();if(her.debe>0)filas.push({ev:her.ev,l:her.ult?[her.ult]:[],nota:'Lo que hizo el herrero desde el último pago ('+(her.ult?platDD(her.ult.fecha):'—')+').',f:h,emo:'🔨',t:'Martín (herrero)',sub:her.que,ing:false,txt:'− '+platC(her.debe),pesos:her.debe});
   // el pastoreo de cada pensionado, a fin de mes
   if(typeof pastDuenos==='function'&&typeof pastTar==='function'&&pastTar())for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);if(!(q.total>0)||q.fin>hasta)continue;
-    filas.push({f:q.fin,emo:'🌾',t:'Pastoreo '+d.split(' ').pop(),sub:platDia(q.fin)+' · '+q.caballos+' caballos'+(q.crias?' + '+q.crias+' crías':''),ing:true,txt:'+ '+platU(q.total),pesos:q.total*platCotiz(),usd:q.total,cuenta:d})}catch(e){}}
+    filas.push({dueno:d,f:q.fin,emo:'🌾',t:'Pastoreo '+d.split(' ').pop(),sub:platDia(q.fin)+' · '+q.caballos+' caballos'+(q.crias?' + '+q.crias+' crías':''),ing:true,txt:'+ '+platU(q.total),pesos:q.total*platCotiz(),usd:q.total,cuenta:d})}catch(e){}}
   // lo del mes que viene que todavía no está cargado: los fijos, estimados
   const prox=platMas(h.slice(0,8)+'01',40).slice(0,7),f5=prox+'-05';
   if(f5<=hasta){const fj=platFijos(),hay=platMovs().filter(m=>m.fecha.slice(0,7)===prox&&m.tipo==='gasto');
     for(const g of fj.grupos.slice().sort((a,b)=>a.k==='Sueldos'?-1:b.k==='Sueldos'?1:0)){const falta=g.l.filter(m=>!hay.some(x=>x.detalle===m.detalle));if(!falta.length)continue;
-      if(g.k==='Sueldos')filas.push({f:f5,emo:'👷',t:'Sueldos de '+platMesL(f5),sub:platMesL(f5)+' · estimado',ing:false,txt:'− '+platC(platSum(falta)),pesos:platSum(falta),est:1})}
+      if(g.k==='Sueldos')filas.push({l:falta,f:f5,emo:'👷',t:'Sueldos de '+platMesL(f5),sub:platMesL(f5)+' · estimado',ing:false,txt:'− '+platC(platSum(falta)),pesos:platSum(falta),est:1})}
     const otros=fj.grupos.filter(g=>g.k!=='Sueldos').flatMap(g=>g.l).filter(m=>!hay.some(x=>x.detalle===m.detalle));
-    if(otros.length)filas.push({f:f5,emo:'💡',t:[...new Set(otros.map(x=>(x.detalle||'').replace(/^Alquiler\s+.*/,'Alquiler').replace(/\s*\(.*\)$/,'').replace(/^Chico del parque.*/,'Parque').replace(/^ARBA.*/,'ARBA')))].join(' · '),sub:platMesL(f5)+' · estimado',ing:false,txt:'− '+platC(platSum(otros)),pesos:platSum(otros),est:1})}
+    if(otros.length)filas.push({l:otros,f:f5,emo:'💡',t:[...new Set(otros.map(x=>(x.detalle||'').replace(/^Alquiler\s+.*/,'Alquiler').replace(/\s*\(.*\)$/,'').replace(/^Chico del parque.*/,'Parque').replace(/^ARBA.*/,'ARBA')))].join(' · '),sub:platMesL(f5)+' · estimado',ing:false,txt:'− '+platC(platSum(otros)),pesos:platSum(otros),est:1})}
   return filas.sort((a,b)=>a.f.localeCompare(b.f)||(a.ing?-1:1))}
 
 // lo de esta semana, en una frase (el aviso del lunes y el cuadro del Inicio)
@@ -108,19 +108,34 @@ function platSemana(){const h=hoy(),en7=platMas(h,7),v=platViene(7).filter(x=>!x
   const frase=entTxt||salTxt?`Esta semana ${entTxt?'entran '+entTxt:''}${entTxt&&salTxt?' y ':''}${salTxt?'salen '+salTxt:''}.`:'Esta semana no entra ni sale nada cargado.';
   return {ent,sal,sue,salT,frase}}
 
+/* ---- cada cuadro se toca y muestra de qué sale el número (Tomás, 17/12: "que puedas entrar a cada cuadro") ---- */
+const PLATA_DET=new Map();let platDetN=0;
+function pd(t,l,o={}){const k='d'+(++platDetN);PLATA_DET.set(k,{t,l:l||[],...o});if(PLATA_DET.size>400)PLATA_DET.delete(PLATA_DET.keys().next().value);return `data-act="platDet" data-k="${k}" role="button" tabindex="0"`}
+function pantallaDet(x){const l=(x.l||[]).slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')),ent=platSum(l.filter(m=>m.tipo==='ingreso')),sal=platSum(l.filter(m=>m.tipo==='gasto'));
+  const g=new Map();for(const m of l){const k=String(m.fecha).slice(0,7);if(!g.has(k))g.set(k,[]);g.get(k).push(m)}
+  const ev=(x.ev||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  pantalla(x.t,`<div class="plx">${x.nota?`<p class="sub" style="margin:2px 0 0">${esc(x.nota)}</p>`:''}
+   ${l.length?`<div class="g2"><div class="card sq" style="background:var(--v2);border:0"><div class="k">Entra / entró</div><div class="mid v">${platC(ent)}</div></div><div class="card sq" style="background:var(--r2);border:0"><div class="k">Sale / salió</div><div class="mid r">${platC(sal)}</div></div></div>`:''}
+   ${ev.length?`<div class="mh">Trabajos cargados en la app · ${platM(ev.reduce((s,e)=>s+(+e.precio||0),0))}</div><div class="card" style="margin-top:4px;padding:4px 14px">${ev.map(e=>`<div class="row" data-open="${e.caballoId}" style="cursor:pointer"><div class="av">🔨</div><div class="grow"><b>${esc(byId(e.caballoId)?.nombre||e.caballo||'')}</b><div class="sub">${platDD(e.fecha)} · ${esc(e.detalle||e.tipo)}</div></div><b class="r">${platM(+e.precio||0)}</b></div>`).join('')}</div>`:''}
+   ${[...g.entries()].map(([k,ms])=>`<div class="mh">${PLATA_MESES_L[+k.slice(5)-1]} ${k.slice(0,4)}</div><div class="card" style="margin-top:4px;padding:4px 14px">${ms.map(platFila).join('')}</div>`).join('')}
+   ${!l.length&&!ev.length?'<div class="card">No hay nada cargado acá.</div>':''}
+   ${x.est?'<p class="sub" style="margin-top:10px">Es una estimación con lo del último mes: cuando se cargue el gasto real, se usa ese.</p>':''}
+   <p class="sub" style="margin-top:10px">${canWrite&&l.length?'Tocá un movimiento para cambiarlo o marcarlo pagado / cobrado.':''}</p></div>`);
+  const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('plsheet')}
+
 /* ---- el botón y el cuadro verde en el Inicio (solo a quien puede) ---- */
 function chipPlata(){return PLATA.ok?'<button class="chip plchip" data-act="plata">💰 Plata</button>':''}
 function tarjetaPlata(){if(!PLATA.ok||!platMovs().length)return '';const h=hoy(),a=+h.slice(0,4),mes=platMes(h.slice(0,7)),an=platAnio(a),sem=platSemana();
   const mm=Array.from({length:12},(_,i)=>platMes(a+'-'+String(i+1).padStart(2,'0')).res),mx=Math.max(1,...mm.map(Math.abs)),w=330/12,cur=+h.slice(5,7)-1;
-  const spark=mm.map((v,i)=>{const hh=Math.abs(v)/mx*26;return `<rect x="${i*w+4}" y="${v>=0?30-hh:30}" width="${w-8}" height="${Math.max(hh,1)}" rx="3" fill="${v>=0?'#9fd39a':'#ff9c8c'}" opacity="${i===cur?1:.75}"/>`}).join('')+'<line x1="0" x2="330" y1="30" y2="30" stroke="#ffffff40"/>';
+  const spark=mm.map((v,i)=>{const hh=Math.abs(v)/mx*26;return `<rect ${pd('Plata de '+PLATA_MESES_L[i]+' '+a,platMes(a+'-'+String(i+1).padStart(2,'0')).l)} x="${i*w+4}" y="${v>=0?30-hh:30}" width="${w-8}" height="${Math.max(hh,1)}" rx="3" fill="${v>=0?'#9fd39a':'#ff9c8c'}" opacity="${i===cur?1:.75}"/>`}).join('')+'<line x1="0" x2="330" y1="30" y2="30" stroke="#ffffff40"/>';
   const prox=platViene(60).filter(x=>x.ing&&!x.est),e7=prox.filter(x=>x.f<=platMas(h,7)),pe=e7[0]||prox[0];
   const pend=an.aPag.filter(m=>m.fecha.slice(0,7)<=h.slice(0,7)),sue=pend.filter(m=>platRubro(m)==='Sueldos'),fp=sue.length?sue:pend;
   return `<div class="plhero" data-act="plata" role="button" tabindex="0">
-   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="plk2">💰 Plata · ${platMesL(h)}</div><div class="plbig" style="margin-top:4px">${mes.res>=0?'+':''}${platC(mes.res)}</div><div class="plsub2">entró ${platC(mes.ent)} · salió ${platC(mes.sal)}</div></div><div class="pllock" style="background:#ffffff1a;color:#dfe8dc">🔒 solo ustedes</div></div>
+   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div ${pd('Plata de '+platMesL(h),mes.l)}><div class="plk2">💰 Plata · ${platMesL(h)} ›</div><div class="plbig" style="margin-top:4px">${mes.res>=0?'+':''}${platC(mes.res)}</div><div class="plsub2">entró ${platC(mes.ent)} · salió ${platC(mes.sal)}</div></div><div class="pllock" style="background:#ffffff1a;color:#dfe8dc">🔒 solo ustedes</div></div>
    <svg viewBox="0 0 330 60" style="width:100%;height:60px;margin-top:8px">${spark}</svg>
    <div style="display:flex;gap:8px;margin-top:6px">
-    <div class="plmini"><div class="plk3">${pe?(e7.length?'ESTA SEMANA ENTRA':'LO PRÓXIMO QUE ENTRA'):'A COBRAR'}</div><b>${pe?pe.emo+' '+pe.txt.replace('+ ',''):'—'}</b><div class="plsub2">${pe?esc(pe.cuenta?platQuien({cuenta:pe.cuenta}):pe.t)+(/cuota/.test(pe.t)?' · '+pe.t.split(' · ').pop():''):'nada pendiente'}</div></div>
-    <div class="plmini"><div class="plk3">FALTA PAGAR</div><b>${fp.length?(sue.length?'👷 ':'🧾 ')+platC(platSum(fp)):'—'}</b><div class="plsub2">${fp.length?(sue.length?'sueldos de ':'gastos de ')+platMesL(h):'todo pagado'}</div></div></div></div>`}
+    <div class="plmini" ${pd(e7.length?'Entra esta semana':'Lo próximo que entra',(e7.length?e7:prox).flatMap(x=>x.l||[]))}><div class="plk3">${pe?(e7.length?'ESTA SEMANA ENTRA':'LO PRÓXIMO QUE ENTRA'):'A COBRAR'}</div><b>${pe?pe.emo+' '+pe.txt.replace('+ ',''):'—'}</b><div class="plsub2">${pe?esc(pe.cuenta?platQuien({cuenta:pe.cuenta}):pe.t)+(/cuota/.test(pe.t)?' · '+pe.t.split(' · ').pop():''):'nada pendiente'}</div></div>
+    <div class="plmini" ${pd('Falta pagar',pend,{nota:'Lo que está a confirmar o a pagar hasta este mes.'})}><div class="plk3">FALTA PAGAR</div><b>${fp.length?(sue.length?'👷 ':'🧾 ')+platC(platSum(fp)):'—'}</b><div class="plsub2">${fp.length?(sue.length?'sueldos de ':'gastos de ')+platMesL(h):'todo pagado'}</div></div></div></div>`}
 
 const PLATA_CSS=`<style>
 .plchip{background:linear-gradient(135deg,#2f4a32,#456b49)!important;color:#fff!important;border:0!important;font-weight:600}
@@ -145,11 +160,13 @@ const PLATA_CSS=`<style>
 .plx .lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px}.plx .lg span{display:flex;align-items:center;gap:5px}
 .plx .btn2{flex:1;border:0;border-radius:12px;padding:13px;font:600 16px Inter,system-ui,sans-serif;color:#fff;cursor:pointer}
 .plx .cuota{flex:1;height:30px;border-radius:8px;font-size:12px;display:grid;place-items:center;background:var(--l)}.plx .cuota.ok{background:var(--v);color:#fff}.plx .cuota.prox{background:transparent;border:2px dashed var(--v)}
+.plx [data-act]{cursor:pointer}.plhero [data-act]{cursor:pointer}
 .plx .mh{margin:16px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--g);font-weight:600}
 </style>`;
 // el estilo del botón y del cuadro del Inicio tiene que estar siempre
 (()=>{const st=document.createElement('div');st.innerHTML=PLATA_CSS;document.head.appendChild(st.firstElementChild)})();
 
+if(typeof NAV!=='undefined')NAV.rehacer['p:Plata']=()=>pantallaPlata();
 function pantallaPlata(){if(!PLATA.ok){toast('No tenés acceso a esta parte.');return}
   const tabs=[['resumen','Resumen'],['viene','Lo que viene'],['cuentas','Cuentas'],['movs','Movimientos']].map(([k,t])=>`<button class="pc ${PLATA.tab===k?'on':''}" data-act="platTab" data-k="${k}">${t}</button>`).join('');
   const cuerpo=PLATA.tab==='movs'?platMovsHtml():PLATA.tab==='cuentas'?platCuentasHtml():PLATA.tab==='viene'?platVieneHtml():platResumenHtml();
@@ -172,23 +189,23 @@ function platResumenHtml(){const a=+hoy().slice(0,4),q=platAnio(a);if(!q.l.lengt
   const R=Object.entries(q.rub).sort((x,y)=>y[1]-x[1]),t=R.reduce((s,r)=>s+r[1],0)||1;let ang=-Math.PI/2,dona='';
   for(const [r,v] of R){const b=ang+v/t*Math.PI*2-(R.length===1?1e-4:0),l=b-ang>Math.PI?1:0,c=Math.cos,s=Math.sin;dona+=`<path d="M${60+50*c(ang)},${60+50*s(ang)} A50,50 0 ${l} 1 ${60+50*c(b)},${60+50*s(b)} L${60+30*c(b)},${60+30*s(b)} A30,30 0 ${l} 0 ${60+30*c(ang)},${60+30*s(ang)}Z" fill="${PLATA_COL[r]||'#999'}"/>`;ang=b}
   dona+=`<text x="60" y="58" text-anchor="middle" font-size="9" fill="#777">salió</text><text x="60" y="72" text-anchor="middle" font-size="13" font-weight="700">${platC(t)}</text>`;
-  return `<div class="card hero" style="margin-top:14px"><div class="k">Resultado ${a}</div><div class="big" style="color:${res<0?'#ffb4a8':'#bff0b8'}">${res>=0?'+':''}${platC(res)}</div>${q.aCob.length||q.aPag.length?`<div style="font-size:13px;color:#cfdccb">con lo que falta cobrar y pagar: ${resP>=0?'+':''}${platC(resP)}</div>`:''}
+  return `<div class="card hero" style="margin-top:14px" ${pd('Todo '+a,q.l)}><div class="k">Resultado ${a} ›</div><div class="big" style="color:${res<0?'#ffb4a8':'#bff0b8'}">${res>=0?'+':''}${platC(res)}</div>${q.aCob.length||q.aPag.length?`<div style="font-size:13px;color:#cfdccb">con lo que falta cobrar y pagar: ${resP>=0?'+':''}${platC(resP)}</div>`:''}
    <svg viewBox="0 0 330 110" style="width:100%;height:110px;margin-top:6px">${linea}</svg>
    <div style="display:flex;justify-content:space-between;font-size:10px;color:#bcd0b8"><span>Ene</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Nov</span></div>
    <div style="font-size:12px;color:#cfdccb;margin-top:4px">La línea es la plata acumulada en el año: ${ventas.length?'sube con las ventas ('+esc(y(ventas))+') y ':''}baja todos los meses con los gastos.</div></div>
    <div class="g2">
-    <div class="card sq" style="background:var(--v2);border:0"><div class="e">📥</div><div class="k">Entró</div><div class="mid v">${platC(q.ent)}</div></div>
-    <div class="card sq" style="background:var(--r2);border:0"><div class="e">📤</div><div class="k">Salió</div><div class="mid r">${platC(q.sal)}</div></div>
-    <div class="card sq"><div class="e">⏳</div><div class="k">A cobrar</div><div class="mid">${platC(platSum(q.aCob))}</div><div class="sub">${esc(cuentasCob||'nada')}</div></div>
-    <div class="card sq"><div class="e">🧾</div><div class="k">A pagar</div><div class="mid">${platC(platSum(q.aPag))}</div><div class="sub">${q.aPag.length?(pagMes?'fijos de '+platMesL(hoy()):'a confirmar'):'nada'}</div></div></div>
+    <div class="card sq" style="background:var(--v2);border:0" ${pd('Entró en '+a,q.l.filter(m=>m.tipo==='ingreso'&&m.estado!=='pendiente'))}><div class="e">📥</div><div class="k">Entró</div><div class="mid v">${platC(q.ent)}</div></div>
+    <div class="card sq" style="background:var(--r2);border:0" ${pd('Salió en '+a,q.l.filter(m=>m.tipo==='gasto'&&m.estado!=='pendiente'))}><div class="e">📤</div><div class="k">Salió</div><div class="mid r">${platC(q.sal)}</div></div>
+    <div class="card sq" ${pd('A cobrar',q.aCob)}><div class="e">⏳</div><div class="k">A cobrar</div><div class="mid">${platC(platSum(q.aCob))}</div><div class="sub">${esc(cuentasCob||'nada')}</div></div>
+    <div class="card sq" ${pd('A pagar',q.aPag)}><div class="e">🧾</div><div class="k">A pagar</div><div class="mid">${platC(platSum(q.aPag))}</div><div class="sub">${q.aPag.length?(pagMes?'fijos de '+platMesL(hoy()):'a confirmar'):'nada'}</div></div></div>
    <div class="card"><div class="k">En qué se va</div><div style="display:flex;gap:14px;align-items:center;margin-top:8px"><svg viewBox="0 0 120 120" style="width:130px;flex:none">${dona}</svg>
-    <div class="lg" style="flex-direction:column;flex:1">${R.slice(0,7).map(([r,v])=>`<span data-act="platRubro" data-k="${esc(r)}" style="cursor:pointer"><i style="width:9px;height:9px;border-radius:3px;background:${PLATA_COL[r]||'#999'}"></i>${PLATA_EMO[r]||''} ${esc(r)} <b style="margin-left:auto">${Math.round(v/t*100)}%</b></span>`).join('')}</div></div></div>`}
+    <div class="lg" style="flex-direction:column;flex:1">${R.slice(0,7).map(([r,v])=>`<span ${pd((PLATA_EMO[r]||'')+' '+r+' · '+a,q.l.filter(m=>m.tipo==='gasto'&&platRubro(m)===r))}><i style="width:9px;height:9px;border-radius:3px;background:${PLATA_COL[r]||'#999'}"></i>${PLATA_EMO[r]||''} ${esc(r)} <b style="margin-left:auto">${Math.round(v/t*100)}%</b></span>`).join('')}</div></div></div>`}
 
 function platVieneHtml(){const fj=platFijos(),v=platViene(30),sem=platSemana();
   return `<div class="card" style="margin-top:14px"><div class="k">Cada mes se van fijos</div><div class="big">${platC(fj.tot)}</div>
    <div class="pb" style="height:14px;display:flex">${fj.grupos.map(g=>`<i style="width:${(g.tot/(fj.tot||1)*100).toFixed(1)}%;background:${g.c};border-radius:0"></i>`).join('')}</div>
-   <div class="lg" style="margin-top:8px">${fj.grupos.map(g=>`<span>${g.e} ${g.t} ${platCs(g.tot)}</span>`).join('')}</div></div>
-   <div class="card"><div class="k">Próximos 30 días</div>${v.length?v.map(x=>`<div class="row"><div class="av" ${x.ing?'style="background:var(--v2)"':''}>${x.emo}</div><div class="grow"><b>${esc(x.t)}</b><div class="sub">${esc(x.sub||'')}</div></div><b class="${x.ing?'v':'r'}" style="white-space:nowrap">${x.txt}</b></div>`).join(''):'<div class="sub" style="margin-top:6px">No hay nada cargado para los próximos 30 días.</div>'}</div>
+   <div class="lg" style="margin-top:8px">${fj.grupos.map(g=>`<span ${pd(g.e+' '+g.t+' · por mes',g.l,{nota:'El último importe de cada uno.'})}>${g.e} ${g.t} ${platCs(g.tot)} ›</span>`).join('')}</div></div>
+   <div class="card"><div class="k">Próximos 30 días</div>${v.length?v.map(x=>`<div class="row" ${x.dueno?`data-act="pastoreo" data-dueno="${esc(x.dueno)}" style="cursor:pointer"`:pd(x.t,x.l,{ev:x.ev,nota:x.nota,est:x.est})}><div class="av" ${x.ing?'style="background:var(--v2)"':''}>${x.emo}</div><div class="grow"><b>${esc(x.t)}</b><div class="sub">${esc(x.sub||'')}</div></div><b class="${x.ing?'v':'r'}" style="white-space:nowrap">${x.txt}</b></div>`).join(''):'<div class="sub" style="margin-top:6px">No hay nada cargado para los próximos 30 días.</div>'}</div>
    <div class="card" style="background:var(--am2);border:0"><b>💬 Aviso del lunes</b><div class="sub" style="color:#6b5200">“${esc(sem.frase)}” Les llega a los 3 en el celular.</div></div>`}
 
 function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cuenta)continue;if(!g.has(m.cuenta))g.set(m.cuenta,[]);g.get(m.cuenta).push(m)}
@@ -197,11 +214,11 @@ function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cu
   for(const [c,ms] of [...g.entries()].filter(([c,ms])=>ms.every(m=>m.tipo==='ingreso'&&platRubro(m)==='Ventas'))){ms.sort((a,b)=>a.fecha.localeCompare(b.fecha));
     const usd=ms.every(m=>m.moneda==='U$S'),tot=usd?platSum(ms,m=>+m.monto):platSum(ms),pend=ms.filter(m=>m.estado==='pendiente'),falta=usd?platSum(pend,m=>+m.monto):platSum(pend),$=n=>usd?platU(n):platC(n);
     const que=(ms[0].detalle||'').replace(/^(Cuota|Venta)\s+/i,'');
-    if(ms.length>1){let prox=false;out.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>🐴 ${esc(c)}</b><span class="tag ${falta?'':'ok'}">${falta?'falta '+$(falta):'cobrado'}</span></div><div class="sub">${esc(que)} · ${$(tot)} en ${ms.length} cuotas</div>
+    if(ms.length>1){let prox=false;out.push(`<div class="card" ${pd(c,ms)}><div style="display:flex;justify-content:space-between;gap:8px"><b>🐴 ${esc(c)}</b><span class="tag ${falta?'':'ok'}">${falta?'falta '+$(falta):'cobrado'}</span></div><div class="sub">${esc(que)} · ${$(tot)} en ${ms.length} cuotas</div>
       <div style="display:flex;gap:6px;margin-top:10px">${ms.map(m=>{const mes=PLATA_MESES[+m.fecha.slice(5,7)-1],dud=/a confirmar|¿/i.test(m.nota||'');if(m.estado!=='pendiente')return `<div class="cuota ok">✓ ${mes}</div>`;const cl=prox?'':'prox';prox=true;return `<div class="cuota ${cl}">${dud?'¿'+mes+'?':mes}</div>`}).join('')}</div></div>`)}
-    else unaVez.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>🏇 ${esc(c)}</b><span class="tag ${falta?'':'ok'}">${falta?'a cobrar':'cobrado'}</span></div><div class="sub">${esc(que)} · ${$(tot)}</div></div>`)}
+    else unaVez.push(`<div class="card" ${pd(c,ms)}><div style="display:flex;justify-content:space-between;gap:8px"><b>🏇 ${esc(c)}</b><span class="tag ${falta?'':'ok'}">${falta?'a cobrar':'cobrado'}</span></div><div class="sub">${esc(que)} · ${$(tot)}</div></div>`)}
   // el herrero
-  const h=platHerrero();if(h.ult||h.ev.length){const pt=h.pagado+h.debe;out.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>🔨 Martín (herrero)</b><span class="tag ok">${h.ult?'al día al '+platDD(h.ult.fecha):'sin pagos'}</span></div>
+  const h=platHerrero();if(h.ult||h.ev.length){const pt=h.pagado+h.debe;out.push(`<div class="card" ${pd('🔨 Martín (herrero)',platMovs().filter(m=>/herrero/i.test(m.cuenta||'')),{ev:h.ev,nota:'Los pagos y lo cargado en la app desde el último pago.'})}><div style="display:flex;justify-content:space-between;gap:8px"><b>🔨 Martín (herrero)</b><span class="tag ok">${h.ult?'al día al '+platDD(h.ult.fecha):'sin pagos'}</span></div>
     <div class="sub">${h.ev.length?'Desde el último pago: '+esc(h.que.replace(/ · \d\d\/\d\d$/,''))+' · '+platM(h.debe):'No hay trabajos nuevos desde el último pago.'}</div><div class="pb"><i style="width:${pt?(h.pagado/pt*100).toFixed(0):100}%"></i></div>
     <div class="sub" style="margin-top:4px">Pagado en ${hoy().slice(0,4)}: ${platC(h.pagado)} en plata${platCfg().herreroCredito?' + '+esc(platCfg().herreroCredito):''}</div></div>`)}
   // el pastoreo de cada pensionado
@@ -210,11 +227,11 @@ function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cu
   out.push(...unaVez);
   // otras cuentas con algo pendiente
   for(const [c,ms] of g.entries()){if(ms.every(m=>m.tipo==='ingreso'&&platRubro(m)==='Ventas')||/herrero/i.test(c))continue;const pend=ms.filter(m=>m.estado==='pendiente');if(!pend.length)continue;
-    const ing=pend[0].tipo==='ingreso';out.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${PLATA_EMO[platRubro(pend[0])]||'💵'} ${esc(c)}</b><span class="tag">${ing?'a cobrar':'a pagar'} ${platC(platSum(pend))}</span></div><div class="sub">${pend.map(m=>esc(m.detalle||platRubro(m))+' · '+platDD(m.fecha)).join(' · ')}</div></div>`)}
+    const ing=pend[0].tipo==='ingreso';out.push(`<div class="card" ${pd(c,ms)}><div style="display:flex;justify-content:space-between;gap:8px"><b>${PLATA_EMO[platRubro(pend[0])]||'💵'} ${esc(c)}</b><span class="tag">${ing?'a cobrar':'a pagar'} ${platC(platSum(pend))}</span></div><div class="sub">${pend.map(m=>esc(m.detalle||platRubro(m))+' · '+platDD(m.fecha)).join(' · ')}</div></div>`)}
   // cuánto cuesta un caballo
   const a=+hoy().slice(0,4),q=platAnio(a),meses=q.meses.filter((v,i)=>q.l.some(m=>m.tipo==='gasto'&&+m.fecha.slice(5,7)===i+1)).length||1,prop=activos().filter(c=>c.categoria!=='Pensionadas').length;
   if(prop){const gas=Object.values(q.rub).reduce((s,v)=>s+v,0),usd=gas/meses/prop/platCotiz(),past=typeof pastTar==='function'&&pastTar()?+pastTar().vacia:0;
-    out.push(`<div class="card" style="background:#141414;color:#fff;border:0"><div class="k" style="color:#aaa">🐴 Cuánto cuesta un caballo</div>
+    out.push(`<div class="card" style="background:#141414;color:#fff;border:0" ${pd('Gastos de '+a,q.l.filter(m=>m.tipo==='gasto'),{nota:'Con esto se calcula cuánto cuesta un caballo: gastos del año ÷ meses ÷ caballos propios.'})}><div class="k" style="color:#aaa">🐴 Cuánto cuesta un caballo</div>
      <div style="display:flex;align-items:flex-end;gap:16px;margin-top:8px"><div><div class="big">${platU(usd)}</div><div style="font-size:12px;color:#aaa">por mes cada uno (${prop} propios)</div></div>${past?`<div style="flex:1"><div style="font-size:12px;color:#aaa">el pastoreo se cobra</div><div class="pb" style="background:#333"><i style="width:${Math.min(100,usd/past*100).toFixed(0)}%;background:#c9a227"></i></div><div style="font-size:12px;color:#ddd;margin-top:3px">${pastPlata(past)} → ${past>=usd?'cubre el costo':'no cubre el costo'}</div></div>`:''}</div></div>`)}
   return out.join('')||'<div class="card">Las cuentas aparecen cuando un movimiento tiene “con quién” (ej. el herrero, un comprador, un pensionado).</div>'}
 
@@ -247,6 +264,7 @@ function platForm(m){const nuevo=!m.id,ing=m.tipo==='ingreso',rub=ing?PLATA_INGR
 
 if(window.EXTRA_ACTS){
   EXTRA_ACTS.plata=()=>pantallaPlata();
+  EXTRA_ACTS.platDet=d=>{const x=PLATA_DET.get(d.k);if(x)pantallaDet(x)};
   EXTRA_ACTS.platTab=d=>{PLATA.tab=d.k;PLATA.ver=null;pantallaPlata()};
   EXTRA_ACTS.platAnio=d=>{PLATA.anio=+d.k;PLATA.mes=null;pantallaPlata()};
   EXTRA_ACTS.platMes=d=>{PLATA.mes=+d.k;pantallaPlata()};
