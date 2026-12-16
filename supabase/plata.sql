@@ -33,5 +33,22 @@ do $$ begin
   end if;
 end $$;
 
--- 4) Los 3 mails (los de la app). Cambiá los mails de ejemplo por los reales y corré de nuevo.
+-- 4) El aviso de los lunes (Netlify, con la clave del calendario): los movimientos de plata y SOLO los celulares
+--    de quienes están en plata_acceso. A nadie más le llega.
+create or replace function public.push_plata(p_clave text)
+returns jsonb language sql stable security definer set search_path = public
+as $$
+  select case when exists (select 1 from public.calendario_clave k where k.clave = p_clave) then
+    jsonb_build_object(
+      'subs',  coalesce((select jsonb_agg(to_jsonb(s)) from public.push_suscripciones s
+                         join auth.users u on u.id = s.usuario
+                         where exists (select 1 from public.plata_acceso a where lower(a.email) = lower(u.email))), '[]'::jsonb),
+      'filas', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'data', r.data))
+                         from public.registros r where not r.borrado and r.coleccion = 'plata'), '[]'::jsonb))
+  end
+$$;
+revoke all on function public.push_plata(text) from public;
+grant execute on function public.push_plata(text) to anon, authenticated;
+
+-- 5) Los 3 mails (los de la app). Cambiá los mails de ejemplo por los reales y corré de nuevo.
 -- insert into public.plata_acceso (email) values ('mail-de-tomas@ejemplo.com'), ('mail-de-francisco@ejemplo.com'), ('mail-de-juan@ejemplo.com') on conflict do nothing;

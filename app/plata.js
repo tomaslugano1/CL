@@ -3,19 +3,25 @@
    Además la app pregunta a la base si este usuario puede (puede_plata); si no puede, o si plata.sql no está instalado, no aparece nada.
    Cada movimiento es un registro en la colección "plata":
    {tipo:'gasto'|'ingreso', fecha, rubro, detalle, monto, moneda:'$'|'U$S', cotiz, estado:'hecho'|'pendiente', cuenta, nota}
-   Las ventas en dólares se pasan a pesos con la cotización del día que se cobra cada cuota (Tomás). Mientras no se cobran, con la cotización de referencia. */
+   Las ventas en dólares se pasan a pesos con la cotización del día que se cobra cada cuota (Tomás). Mientras no se cobran, con la cotización de referencia.
+   Diseño (17/12): igual a las fotos que aprobó Tomás — cuadro verde en el Inicio, Resumen con gráficos, Lo que viene y Cuentas. */
 S.plata=S.plata||[];
 const PLATA={ok:false,tab:'resumen',anio:null,mes:null,ver:null};
 const PLATA_GASTOS=['Sueldos','Alquileres','Servicios','Impuestos','Veterinaria','Herrero','Campo','Parque','Otros gastos'];
 const PLATA_INGRESOS=['Ventas','Pastoreo','Otros ingresos'];
 const PLATA_MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 const PLATA_MESES_L=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const PLATA_DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+// cada rubro con su dibujito y su color (los de la foto)
+const PLATA_EMO={Sueldos:'👷',Campo:'🌾',Parque:'🌳',Veterinaria:'💉',Servicios:'💡',Alquileres:'🏠',Herrero:'🔨',Impuestos:'🧾','Otros gastos':'📦',Ventas:'🐴',Pastoreo:'🌾','Otros ingresos':'💵'};
+const PLATA_COL={Sueldos:'#2f4a32',Campo:'#6f9a6a',Parque:'#9cbf8f',Veterinaria:'#c9a227',Servicios:'#d9b96a',Alquileres:'#a8322a',Herrero:'#d27d6f',Impuestos:'#bbbbbb','Otros gastos':'#999999'};
+const PLATA_FIJOS=['Sueldos','Parque','Servicios','Alquileres','Impuestos'];
 
 // ¿este usuario puede? Lo contesta la base; sin respuesta, no se muestra nada.
 (async()=>{for(let i=0;i<80&&!db;i++)await new Promise(r=>setTimeout(r,250));
   try{if(typeof DC_PUEDE_PLATA!=='function')return;PLATA.ok=(await DC_PUEDE_PLATA())===true}catch(e){PLATA.ok=false}
   if(!PLATA.ok)return;
-  db.collection('plata').onSnapshot(s=>{S.plata=s.docs.map(d=>({id:d.id,...d.data()}));schedule();if(document.querySelector('#modal [data-act=platTab]'))pantallaPlata()},e=>console.error(e));schedule()})();
+  db.collection('plata').onSnapshot(s=>{S.plata=s.docs.map(d=>({id:d.id,...d.data()}));schedule();if(document.querySelector('#modal .plx'))pantallaPlata()},e=>console.error(e));schedule()})();
 
 const platCfg=()=>S.plata.find(x=>x.id==='cfg')||{};
 const platCotiz=()=>+platCfg().cotiz||1525;
@@ -25,76 +31,204 @@ const platNum=v=>{let s=String(v??'').trim().replace(/[^\d.,-]/g,'');if(!s)retur
 const platM=(n,mon)=>{const neg=n<0,a=Math.abs(n);const t=mon==='U$S'?a.toLocaleString('es-AR',{maximumFractionDigits:2}):Math.round(a).toLocaleString('es-AR');return (neg?'−':'')+(mon==='U$S'?'U$S ':'$ ')+t};
 // corto para los cuadros: $ 22,9 M · $ 850 mil
 const platC=n=>{const neg=n<0,a=Math.abs(n),s=neg?'−':'';return a>=1e6?s+'$ '+(a/1e6).toLocaleString('es-AR',{maximumFractionDigits:1})+' M':a>=1e3?s+'$ '+Math.round(a/1e3).toLocaleString('es-AR')+' mil':s+'$ '+Math.round(a)};
+const platCs=n=>platC(n).replace('$ ','');
+const platU=n=>'U$S '+Math.round(n).toLocaleString('es-AR');
 const platRubro=m=>m.rubro||(m.tipo==='gasto'?'Otros gastos':'Otros ingresos');
+const platDD=f=>f.slice(8,10)+'/'+f.slice(5,7);
+const platDia=f=>PLATA_DIAS[new Date(f+'T12:00:00').getDay()]+' '+platDD(f);
+const platMesL=f=>PLATA_MESES_L[+f.slice(5,7)-1];
+const platSum=(l,f=platPesos)=>l.reduce((s,m)=>s+f(m),0);
+const platMas=(f,n)=>{const d=new Date(f+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const platImporte=m=>m.moneda==='U$S'?platU(+m.monto):platC(platPesos(m));
+const platQuien=m=>(m.cuenta||'').replace(/^Alejo /,'').replace(/^Felipe /,'');
 
-function platAnios(){const s=new Set(platMovs().map(m=>+String(m.fecha||'').slice(0,4)).filter(Boolean));s.add(+hoy().slice(0,4));return [...s].sort()}
-function platCuenta(anio){const meses=Array.from({length:12},()=>({in:0,out:0,inP:0,outP:0}));const rub={};let n=0;
-  for(const m of platMovs()){if(+String(m.fecha).slice(0,4)!==anio)continue;const k=+m.fecha.slice(5,7)-1,p=platPesos(m),pend=m.estado==='pendiente';n++;
-    if(m.tipo==='ingreso'){if(pend)meses[k].inP+=p;else meses[k].in+=p}else{if(pend)meses[k].outP+=p;else meses[k].out+=p;rub[platRubro(m)]=(rub[platRubro(m)]||0)+p}}
-  const sum=f=>meses.reduce((a,x)=>a+f(x),0);
-  return {meses,rub,n,in:sum(x=>x.in),out:sum(x=>x.out),inP:sum(x=>x.inP),outP:sum(x=>x.outP)}}
+/* ---- las cuentas de un mes y del año ----
+   "Entró" = lo cobrado. "Salió" = lo pagado más lo que hay que pagar ese mes (los fijos a confirmar). */
+function platMes(ym){const l=platMovs().filter(m=>String(m.fecha).slice(0,7)===ym);
+  const ent=platSum(l.filter(m=>m.tipo==='ingreso'&&m.estado!=='pendiente')),sal=platSum(l.filter(m=>m.tipo==='gasto'));return {ent,sal,res:ent-sal,l}}
+function platAnio(a){const l=platMovs().filter(m=>+String(m.fecha).slice(0,4)===a),h=l.filter(m=>m.estado!=='pendiente'),p=l.filter(m=>m.estado==='pendiente');
+  const meses=Array.from({length:12},(_,i)=>{const x=l.filter(m=>+m.fecha.slice(5,7)===i+1&&m.estado!=='pendiente');return platSum(x.filter(m=>m.tipo==='ingreso'))-platSum(x.filter(m=>m.tipo==='gasto'))});
+  const rub={};for(const m of l.filter(m=>m.tipo==='gasto'))rub[platRubro(m)]=(rub[platRubro(m)]||0)+platPesos(m);
+  return {l,ent:platSum(h.filter(m=>m.tipo==='ingreso')),sal:platSum(h.filter(m=>m.tipo==='gasto')),aCob:p.filter(m=>m.tipo==='ingreso'),aPag:p.filter(m=>m.tipo==='gasto'),meses,rub}}
 
-/* ---- el botón en el Inicio (solo a quien puede) ---- */
-function chipPlata(){return PLATA.ok?'<button class="chip" data-act="plata">Plata</button>':''}
+// los fijos de cada mes: el último importe de cada gasto fijo (sueldos, parque, luz, alquileres…) de los últimos 2 meses
+function platFijos(){const desde=platMas(hoy(),-62).slice(0,7),ult={};
+  for(const m of platMovs().filter(m=>m.tipo==='gasto'&&PLATA_FIJOS.includes(platRubro(m))&&String(m.fecha).slice(0,7)>=desde&&m.fecha<=platMas(hoy(),31)).sort((a,b)=>a.fecha.localeCompare(b.fecha)))ult[m.detalle||platRubro(m)]=m;
+  const g=[['Sueldos','👷','Sueldos',['Sueldos'],'#2f4a32'],['Parque','🌳','Parque',['Parque'],'#6f9a6a'],['Servicios','💡','Luz y Starlink',['Servicios'],'#c9a227'],['Alquileres','🏠','Alquiler y ARBA',['Alquileres','Impuestos'],'#a8322a']];
+  const grupos=g.map(([k,e,t,rs,c])=>{const l=Object.values(ult).filter(m=>rs.includes(platRubro(m)));return {k,e,t,c,l,tot:platSum(l)}}).filter(x=>x.tot>0);
+  return {grupos,tot:grupos.reduce((s,x)=>s+x.tot,0)}}
 
-const PLATA_CSS=`<style>.plk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0 14px}.plk div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px}.plk span{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}.plk b{font-size:17px}
-.plbar{display:flex;align-items:flex-end;gap:4px;height:120px;margin:6px 0 2px}.plbar>div{flex:1;display:flex;gap:1px;align-items:flex-end;height:100%;cursor:pointer;border-radius:4px}.plbar>div.on{background:var(--none-bg)}.plbar i{flex:1;border-radius:3px 3px 0 0;min-height:1px}.plbar .g{background:var(--bad)}.plbar .v{background:var(--ok)}.plbar .p{opacity:.35}
-.plm{display:flex;gap:4px;font-size:10px;color:var(--muted)}.plm span{flex:1;text-align:center}
-.plr{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}.plr .grow{flex:1;min-width:0}.plr .sub{font-size:12px;color:var(--muted)}.plr .r{text-align:right;white-space:nowrap;font-weight:600}
-.plv{color:var(--ok)}.plg{color:var(--bad)}.pltag{font-size:11px;border-radius:8px;padding:1px 6px;background:var(--warn-bg);color:var(--warn);margin-left:4px;white-space:nowrap}
-.plrb{height:8px;border-radius:4px;background:var(--bad);opacity:.7;margin-top:3px}.plh{margin:16px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}</style>`;
+// el herrero: lo cargado con precio en la app desde el último pago (las herradas y desvases)
+function platHerrero(){const pagos=platMovs().filter(m=>m.tipo==='gasto'&&platRubro(m)==='Herrero'&&m.estado!=='pendiente').sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  const ult=pagos.filter(m=>/herrero/i.test(m.cuenta||'')).pop(),desde=ult?ult.fecha:'';
+  const ev=S.eventos.filter(e=>!e.anulado&&+e.precio>0&&/Herrad|Desvas/i.test(e.tipo||'')&&e.fecha>desde&&e.fecha<=hoy()).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  const anio=hoy().slice(0,4),pagado=platSum(pagos.filter(m=>m.fecha.startsWith(anio)));
+  let que='';if(ev.length){const tipos=[...new Set(ev.map(e=>/Herrad/i.test(e.tipo)?'herrada':'desvase'))],cats=[...new Set(ev.map(e=>byId(e.caballoId)?.categoria||''))];
+    que=tipos.length===1&&cats.length===1&&cats[0]?`${tipos[0]} de los ${ev.length} ${cats[0].toLowerCase()}`:`${ev.length} ${tipos.length===1?(tipos[0]==='herrada'?'herradas':'desvases'):'trabajos'}`;
+    que+=' · '+platDD(ev[ev.length-1].fecha)}
+  return {ult,ev,debe:ev.reduce((s,e)=>s+(+e.precio),0),que,pagado}}
+
+// lo que entra y sale en los próximos días (para "Lo que viene", el Inicio y el aviso del lunes)
+function platViene(dias=30){const h=hoy(),hasta=platMas(h,dias),filas=[];
+  const pend=platMovs().filter(m=>m.estado==='pendiente'&&m.fecha<=hasta);
+  // los sueldos de un mes van juntos; los otros fijos de un mes, juntos; lo demás, uno por uno
+  const grupos=new Map();
+  for(const m of pend){const r=platRubro(m),mes=m.fecha.slice(0,7);let k,emo,t,sub;
+    if(m.tipo==='gasto'&&r==='Sueldos'){k='S'+mes;emo='👷';t='Sueldos de '+platMesL(m.fecha);sub=null}
+    else if(m.tipo==='gasto'&&PLATA_FIJOS.includes(r)){k=mes<=h.slice(0,7)?'F':'F'+mes;emo='💡';t=null;sub=null}
+    else{k=m.id;emo=PLATA_EMO[r]||'💵';t=m.detalle||r;sub=null}
+    if(!grupos.has(k))grupos.set(k,{emo,t,sub,l:[],ing:m.tipo==='ingreso',f:m.fecha});const g=grupos.get(k);g.l.push(m);if(m.fecha<g.f)g.f=m.fecha}
+  for(const g of grupos.values()){const m=g.l[0],tot=platSum(g.l),usd=g.l.every(x=>x.moneda==='U$S');
+    let t=g.t,sub=g.sub;
+    if(t&&t.startsWith('Sueldos de'))sub=g.l.map(x=>(x.detalle||'').replace(/^Sueldo\s+/,'').replace(/^(\S+)\s+Mansilla$/,'$1 M.').replace(/^(\S+)\s+R[ií]os$/,'$1')).join(' · ');
+    else if(!t){t=[...new Set(g.l.map(x=>(x.detalle||platRubro(x)).replace(/^Alquiler\s+.*/,'Alquiler').replace(/\s*\(.*\)$/,'').replace(/^Chico del parque.*/,'Parque').replace(/^ARBA.*/,'ARBA')))].join(' · ');const ms=[...new Set(g.l.map(x=>x.fecha.slice(0,7)))].sort();sub=(ms.length>1?platMesL(ms[0]+'-01')+' a '+platMesL(ms[ms.length-1]+'-01'):platMesL(ms[0]+'-01'))+' · a confirmar'}
+    else if(/Cuota/i.test(t)&&m.cuenta){const n=platMovs().filter(x=>x.cuenta===m.cuenta&&/Cuota/i.test(x.detalle||'')).sort((a,b)=>a.fecha.localeCompare(b.fecha)).findIndex(x=>x.id===m.id)+1;t=platQuien(m)+' · '+n+'ª cuota';sub=(m.fecha<h?'atrasada · ':'')+(m.fecha.slice(0,4)!==h.slice(0,4)||+m.fecha.slice(8)===5?platMesL(m.fecha)+' '+m.fecha.slice(0,4):platDia(m.fecha))+' · '+(m.detalle||'').replace(/^Cuota\s+/,'')}
+    else sub=(m.cuenta?m.cuenta+' · ':'')+platDia(m.fecha);
+    filas.push({f:g.f,emo:g.emo,t,sub,ing:g.ing,txt:(g.ing?'+ ':'− ')+(usd?platU(platSum(g.l,x=>+x.monto)):platCs(tot)==='0'?'$ 0':platC(tot)),pesos:tot,cuenta:m.cuenta,usd:usd?platSum(g.l,x=>+x.monto):0})}
+  // el herrero: lo hecho desde el último pago
+  const her=platHerrero();if(her.debe>0)filas.push({f:h,emo:'🔨',t:'Martín (herrero)',sub:her.que,ing:false,txt:'− '+platC(her.debe),pesos:her.debe});
+  // el pastoreo de cada pensionado, a fin de mes
+  if(typeof pastDuenos==='function'&&typeof pastTar==='function'&&pastTar())for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);if(!(q.total>0)||q.fin>hasta)continue;
+    filas.push({f:q.fin,emo:'🌾',t:'Pastoreo '+d.split(' ').pop(),sub:platDia(q.fin)+' · '+q.caballos+' caballos'+(q.crias?' + '+q.crias+' crías':''),ing:true,txt:'+ '+platU(q.total),pesos:q.total*platCotiz(),usd:q.total,cuenta:d})}catch(e){}}
+  // lo del mes que viene que todavía no está cargado: los fijos, estimados
+  const prox=platMas(h.slice(0,8)+'01',40).slice(0,7),f5=prox+'-05';
+  if(f5<=hasta){const fj=platFijos(),hay=platMovs().filter(m=>m.fecha.slice(0,7)===prox&&m.tipo==='gasto');
+    for(const g of fj.grupos.slice().sort((a,b)=>a.k==='Sueldos'?-1:b.k==='Sueldos'?1:0)){const falta=g.l.filter(m=>!hay.some(x=>x.detalle===m.detalle));if(!falta.length)continue;
+      if(g.k==='Sueldos')filas.push({f:f5,emo:'👷',t:'Sueldos de '+platMesL(f5),sub:platMesL(f5)+' · estimado',ing:false,txt:'− '+platC(platSum(falta)),pesos:platSum(falta),est:1})}
+    const otros=fj.grupos.filter(g=>g.k!=='Sueldos').flatMap(g=>g.l).filter(m=>!hay.some(x=>x.detalle===m.detalle));
+    if(otros.length)filas.push({f:f5,emo:'💡',t:[...new Set(otros.map(x=>(x.detalle||'').replace(/^Alquiler\s+.*/,'Alquiler').replace(/\s*\(.*\)$/,'').replace(/^Chico del parque.*/,'Parque').replace(/^ARBA.*/,'ARBA')))].join(' · '),sub:platMesL(f5)+' · estimado',ing:false,txt:'− '+platC(platSum(otros)),pesos:platSum(otros),est:1})}
+  return filas.sort((a,b)=>a.f.localeCompare(b.f)||(a.ing?-1:1))}
+
+// lo de esta semana, en una frase (el aviso del lunes y el cuadro del Inicio)
+function platSemana(){const h=hoy(),en7=platMas(h,7),v=platViene(7).filter(x=>!x.est);
+  const ent=v.filter(x=>x.ing&&x.f<=en7),sal=v.filter(x=>!x.ing);
+  const sue=sal.filter(x=>/^Sueldos/.test(x.t)),salT=sal.reduce((s,x)=>s+x.pesos,0);
+  const entTxt=ent.map(x=>(x.usd?platU(x.usd):platC(x.pesos))+' de '+(x.cuenta?platQuien({cuenta:x.cuenta}):x.t)).join(' y ');
+  const salTxt=sue.length?platC(sue.reduce((s,x)=>s+x.pesos,0))+' de sueldos'+(salT>sue.reduce((s,x)=>s+x.pesos,0)?' y '+platC(salT-sue.reduce((s,x)=>s+x.pesos,0))+' de otros gastos':''):salT?platC(salT):'';
+  const frase=entTxt||salTxt?`Esta semana ${entTxt?'entran '+entTxt:''}${entTxt&&salTxt?' y ':''}${salTxt?'salen '+salTxt:''}.`:'Esta semana no entra ni sale nada cargado.';
+  return {ent,sal,sue,salT,frase}}
+
+/* ---- el botón y el cuadro verde en el Inicio (solo a quien puede) ---- */
+function chipPlata(){return PLATA.ok?'<button class="chip plchip" data-act="plata">💰 Plata</button>':''}
+function tarjetaPlata(){if(!PLATA.ok||!platMovs().length)return '';const h=hoy(),a=+h.slice(0,4),mes=platMes(h.slice(0,7)),an=platAnio(a),sem=platSemana();
+  const mm=Array.from({length:12},(_,i)=>platMes(a+'-'+String(i+1).padStart(2,'0')).res),mx=Math.max(1,...mm.map(Math.abs)),w=330/12,cur=+h.slice(5,7)-1;
+  const spark=mm.map((v,i)=>{const hh=Math.abs(v)/mx*26;return `<rect x="${i*w+4}" y="${v>=0?30-hh:30}" width="${w-8}" height="${Math.max(hh,1)}" rx="3" fill="${v>=0?'#9fd39a':'#ff9c8c'}" opacity="${i===cur?1:.75}"/>`}).join('')+'<line x1="0" x2="330" y1="30" y2="30" stroke="#ffffff40"/>';
+  const prox=platViene(60).filter(x=>x.ing&&!x.est),e7=prox.filter(x=>x.f<=platMas(h,7)),pe=e7[0]||prox[0];
+  const pend=an.aPag.filter(m=>m.fecha.slice(0,7)<=h.slice(0,7)),sue=pend.filter(m=>platRubro(m)==='Sueldos'),fp=sue.length?sue:pend;
+  return `<div class="plhero" data-act="plata" role="button" tabindex="0">
+   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><div class="plk2">💰 Plata · ${platMesL(h)}</div><div class="plbig" style="margin-top:4px">${mes.res>=0?'+':''}${platC(mes.res)}</div><div class="plsub2">entró ${platC(mes.ent)} · salió ${platC(mes.sal)}</div></div><div class="pllock" style="background:#ffffff1a;color:#dfe8dc">🔒 solo ustedes</div></div>
+   <svg viewBox="0 0 330 60" style="width:100%;height:60px;margin-top:8px">${spark}</svg>
+   <div style="display:flex;gap:8px;margin-top:6px">
+    <div class="plmini"><div class="plk3">${pe?(e7.length?'ESTA SEMANA ENTRA':'LO PRÓXIMO QUE ENTRA'):'A COBRAR'}</div><b>${pe?pe.emo+' '+pe.txt.replace('+ ',''):'—'}</b><div class="plsub2">${pe?esc(pe.cuenta?platQuien({cuenta:pe.cuenta}):pe.t)+(/cuota/.test(pe.t)?' · '+pe.t.split(' · ').pop():''):'nada pendiente'}</div></div>
+    <div class="plmini"><div class="plk3">FALTA PAGAR</div><b>${fp.length?(sue.length?'👷 ':'🧾 ')+platC(platSum(fp)):'—'}</b><div class="plsub2">${fp.length?(sue.length?'sueldos de ':'gastos de ')+platMesL(h):'todo pagado'}</div></div></div></div>`}
+
+const PLATA_CSS=`<style>
+.plchip{background:linear-gradient(135deg,#2f4a32,#456b49)!important;color:#fff!important;border:0!important;font-weight:600}
+.plhero{background:linear-gradient(150deg,#22382a,#2f4a32 60%,#3c5e40);color:#fff;border-radius:18px;padding:14px;margin-top:14px;cursor:pointer;font-family:Inter,system-ui,sans-serif}
+.plhero b{font-weight:700}.plk2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#bcd0b8;font-weight:600}.plk3{font-size:11px;color:#bcd0b8}
+.plbig{font:700 32px Inter,system-ui,sans-serif;letter-spacing:-.02em}.plsub2{font-size:13px;color:#cfdccb}.plmini{flex:1;background:#ffffff14;border-radius:12px;padding:9px;min-width:0}.plmini .plsub2{font-size:12px}
+.pllock{font-size:12px;background:#222;border-radius:14px;padding:5px 10px;color:#ccc;white-space:nowrap}
+.plsheet{background:#f4f4f0!important;color:#141414}.plsheet .sheet-h{background:#0e0e0e!important;color:#fff}.plsheet .sheet-h h2{font-family:'Playfair Display',Georgia,serif}
+.plx{--v:#2f4a32;--v2:#e3ecdf;--r:#a8322a;--r2:#f7e2de;--am:#946300;--am2:#fbefc9;--g:#77776f;--l:#e6e6e0;--bg:#f4f4f0;font:15px/1.35 Inter,system-ui,sans-serif;color:#141414}
+.plx .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}.plx .chips::-webkit-scrollbar{display:none}
+.plx .pc{border:1px solid var(--l);background:#fff;color:#141414;border-radius:20px;padding:7px 13px;font:500 14px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}.plx .pc.on{background:#111;color:#fff;border-color:#111}
+.plx .card{background:#fff;border:1px solid var(--l);border-radius:18px;padding:14px;margin-top:12px}
+.plx .hero{background:linear-gradient(150deg,#22382a,#2f4a32 60%,#3c5e40);color:#fff;border:0}.plx .hero .k{color:#bcd0b8}
+.plx .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--g);font-weight:600}
+.plx .big{font:700 32px Inter,system-ui,sans-serif;letter-spacing:-.02em}.plx .mid{font:700 20px Inter,system-ui,sans-serif}
+.plx .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.plx .g2 .card{margin:0}
+.plx .sq{border-radius:16px;padding:12px}.plx .sq .e{font-size:22px}.plx .v{color:var(--v)}.plx .r{color:var(--r)}
+.plx .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--l)}.plx .row:last-child{border:0}.plx .row .grow{flex:1;min-width:0}.plx .sub{font-size:12px;color:var(--g)}
+.plx .av{width:38px;height:38px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:20px;flex:none}
+.plx .tag{font-size:11px;border-radius:8px;padding:2px 7px;background:var(--am2);color:var(--am);font-weight:600;white-space:nowrap}.plx .tag.ok{background:var(--v2);color:var(--v)}
+.plx .pb{height:8px;border-radius:4px;background:var(--l);margin-top:8px;overflow:hidden}.plx .pb i{display:block;height:100%;background:var(--v);border-radius:4px}
+.plx .lg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px}.plx .lg span{display:flex;align-items:center;gap:5px}
+.plx .btn2{flex:1;border:0;border-radius:12px;padding:13px;font:600 16px Inter,system-ui,sans-serif;color:#fff;cursor:pointer}
+.plx .cuota{flex:1;height:30px;border-radius:8px;font-size:12px;display:grid;place-items:center;background:var(--l)}.plx .cuota.ok{background:var(--v);color:#fff}.plx .cuota.prox{background:transparent;border:2px dashed var(--v)}
+.plx .mh{margin:16px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--g);font-weight:600}
+</style>`;
+// el estilo del botón y del cuadro del Inicio tiene que estar siempre
+(()=>{const st=document.createElement('div');st.innerHTML=PLATA_CSS;document.head.appendChild(st.firstElementChild)})();
 
 function pantallaPlata(){if(!PLATA.ok){toast('No tenés acceso a esta parte.');return}
-  const an=platAnios();if(!PLATA.anio)PLATA.anio=+hoy().slice(0,4);
-  const tabs=[['resumen','Resumen'],['movs','Movimientos'],['cuentas','Cuentas']].map(([k,t])=>`<button class="chip ${PLATA.tab===k?'on':''}" data-act="platTab" data-k="${k}">${t}</button>`).join('');
-  const anios=an.length>1?an.map(a=>`<button class="chip ${PLATA.anio===a?'on':''}" data-act="platAnio" data-k="${a}">${a}</button>`).join(''):'';
-  const cuerpo=PLATA.tab==='movs'?platMovsHtml():PLATA.tab==='cuentas'?platCuentasHtml():platResumenHtml();
-  pantalla('Plata',`${PLATA_CSS}<div class="row" style="flex-wrap:wrap;gap:6px">${tabs}</div>${anios?`<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${anios}</div>`:''}
-   ${canWrite?`<div class="row" style="margin-top:10px"><button class="btn sm" data-act="platNuevo" data-k="gasto">− Gasto</button><button class="btn sm" data-act="platNuevo" data-k="ingreso">+ Ingreso</button></div>`:''}${cuerpo}
-   <p class="note" style="margin-top:14px">Solo la ven Tomás, Francisco y Juan. Los dólares se pasan a pesos con la cotización del día que se cobra; lo que falta cobrar, a ${platM(platCotiz())} (referencia).</p>`)}
+  const tabs=[['resumen','Resumen'],['viene','Lo que viene'],['cuentas','Cuentas'],['movs','Movimientos']].map(([k,t])=>`<button class="pc ${PLATA.tab===k?'on':''}" data-act="platTab" data-k="${k}">${t}</button>`).join('');
+  const cuerpo=PLATA.tab==='movs'?platMovsHtml():PLATA.tab==='cuentas'?platCuentasHtml():PLATA.tab==='viene'?platVieneHtml():platResumenHtml();
+  pantalla('Plata',`<div class="plx"><div class="chips">${tabs}</div>${cuerpo}</div>`);
+  const sh=document.querySelector('#modal .sheet');if(sh){sh.classList.add('plsheet');const hd=sh.querySelector('.sheet-h');if(hd&&!hd.querySelector('.pllock')){const s=document.createElement('span');s.className='pllock';s.style.marginLeft='auto';s.textContent='🔒 Tomás · Pancho · Juanchi';hd.querySelector('h2')?.after(s)}}}
 
-function platResumenHtml(){const a=PLATA.anio,q=platCuenta(a);if(!q.n)return `<div class="empty">Todavía no hay movimientos de ${a}.</div>`;
-  const esteAnio=a===+hoy().slice(0,4);if(PLATA.mes==null||PLATA.mes>11)PLATA.mes=esteAnio?+hoy().slice(5,7)-1:11;const mm=q.meses[PLATA.mes];
-  const mx=Math.max(1,...q.meses.map(x=>Math.max(x.in+x.inP,x.out+x.outP)));const h=v=>Math.round(v/mx*100)+'%';
-  const barras=q.meses.map((x,i)=>`<div class="${i===PLATA.mes?'on':''}" data-act="platMes" data-k="${i}" title="${PLATA_MESES_L[i]}"><i class="v" style="height:${h(x.in)}"></i>${x.inP?`<i class="v p" style="height:${h(x.inP)}"></i>`:''}<i class="g" style="height:${h(x.out)}"></i>${x.outP?`<i class="g p" style="height:${h(x.outP)}"></i>`:''}</div>`).join('');
-  const resM=mm.in-mm.out,res=q.in-q.out,resP=res+q.inP-q.outP;
-  const rub=Object.entries(q.rub).sort((x,y)=>y[1]-x[1]),tot=rub.reduce((s,[,v])=>s+v,0)||1;
-  const prop=activos().filter(c=>c.categoria!=='Pensionadas').length;const mesesCon=q.meses.filter(x=>x.out+x.outP>0).length||1;
-  const porCab=prop?(q.out+q.outP)/mesesCon/prop:0;
-  const pendM=platMovs().filter(m=>m.estado==='pendiente'&&String(m.fecha).slice(0,7)===a+'-'+String(PLATA.mes+1).padStart(2,'0'));
-  return `<h3 class="plh">${PLATA_MESES_L[PLATA.mes]} ${a}</h3>
-   <div class="plk"><div><span>Entró</span><b class="plv">${platC(mm.in)}</b></div><div><span>Salió</span><b class="plg">${platC(mm.out)}</b></div><div><span>Resultado</span><b class="${resM<0?'plg':'plv'}">${platC(resM)}</b></div></div>
-   ${pendM.length?`<p class="small muted">Falta confirmar en ${PLATA_MESES_L[PLATA.mes]}: ${pendM.map(m=>esc(m.detalle||platRubro(m))+' '+platC(platPesos(m))).join(' · ')}</p>`:''}
-   <div class="plbar">${barras}</div><div class="plm">${PLATA_MESES.map(m=>`<span>${m}</span>`).join('')}</div>
-   <p class="small muted" style="margin-top:4px"><span class="plv">■</span> entró · <span class="plg">■</span> salió · más claro: lo que falta confirmar o cobrar. Tocá un mes para verlo.</p>
-   <h3 class="plh">Año ${a}</h3>
-   <div class="plk"><div><span>Entró</span><b class="plv">${platC(q.in)}</b></div><div><span>Salió</span><b class="plg">${platC(q.out)}</b></div><div><span>Resultado</span><b class="${res<0?'plg':'plv'}">${platC(res)}</b></div></div>
-   ${q.inP||q.outP?`<p class="small muted">Con lo que falta (${q.inP?'a cobrar '+platC(q.inP):''}${q.inP&&q.outP?', ':''}${q.outP?'a pagar '+platC(q.outP):''}), el año cerraría en <b class="${resP<0?'plg':'plv'}">${platC(resP)}</b>.</p>`:''}
-   <h3 class="plh">En qué se gasta</h3>
-   ${rub.map(([r,v])=>`<div class="plr" data-act="platRubro" data-k="${esc(r)}" style="cursor:pointer"><div class="grow">${esc(r)} <span class="sub">${v/tot<.01?'menos de 1':Math.round(v/tot*100)}%</span><div class="plrb" style="width:${Math.max(2,v/rub[0][1]*100)}%"></div></div><div class="r">${platC(v)}</div></div>`).join('')}
-   ${prop?`<h3 class="plh">Cuánto cuesta un caballo</h3><p>Con ${prop} caballos propios, cada uno cuesta unos <b>${platM(porCab)}</b> por mes (${platM(porCab/platCotiz(),'U$S')}). Para comparar: el pastoreo se cobra ${typeof pastTar==='function'&&pastTar()?pastPlata(+pastTar().vacia):'aparte'} por mes.</p>`:''}`}
+function platResumenHtml(){const a=+hoy().slice(0,4),q=platAnio(a);if(!q.l.length)return `<div class="card">Todavía no hay movimientos de ${a}.</div>`;
+  const res=q.ent-q.sal,resP=res+platSum(q.aCob)-platSum(q.aPag);
+  // la línea: la plata acumulada en el año, mes a mes
+  let ac=0;const pts=[[0,0]];q.meses.forEach((v,i)=>{ac+=v;pts.push([i+1,ac])});const hasta=+hoy().slice(5,7),pv=pts.slice(0,hasta+1);
+  const mn=Math.min(0,...pv.map(p=>p[1])),mx=Math.max(0,...pv.map(p=>p[1])),X=i=>i/12*326+2,Y=v=>8+(mx-v)/((mx-mn)||1)*94,d=pv.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ');
+  const linea=`<line x1="0" x2="330" y1="${Y(0)}" y2="${Y(0)}" stroke="#ffffff55" stroke-dasharray="4 4"/><text x="2" y="${Y(0)-4}" fill="#bcd0b8" font-size="10">$ 0</text><path d="${d} L${X(hasta)},110 L${X(0)},110Z" fill="#ffffff12"/><path d="${d}" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${X(hasta)}" cy="${Y(pv[pv.length-1][1])}" r="4.5" fill="#ffb4a8"/>`;
+  // las ventas que hacen subir la línea
+  const vm=new Map();for(const m of q.l.filter(m=>m.tipo==='ingreso'&&m.estado!=='pendiente'&&/^Venta\s/i.test(m.detalle||''))){const k=+m.fecha.slice(5,7);if(!vm.has(k))vm.set(k,[]);vm.get(k).push(m.detalle.replace(/^Venta\s+/i,''))}
+  const y=l=>l.length>1?l.slice(0,-1).join(', ')+' y '+l[l.length-1]:l[0]||'';
+  const ventas=[...vm.entries()].map(([k,l])=>y(l)+' en '+PLATA_MESES_L[k-1]);
+  const cuentasCob=[...new Set(q.aCob.map(m=>platQuien(m)||m.detalle))].slice(0,2).join(' y ');
+  const pagMes=q.aPag.every(m=>m.fecha.slice(0,7)===hoy().slice(0,7));
+  // la rueda
+  const R=Object.entries(q.rub).sort((x,y)=>y[1]-x[1]),t=R.reduce((s,r)=>s+r[1],0)||1;let ang=-Math.PI/2,dona='';
+  for(const [r,v] of R){const b=ang+v/t*Math.PI*2-(R.length===1?1e-4:0),l=b-ang>Math.PI?1:0,c=Math.cos,s=Math.sin;dona+=`<path d="M${60+50*c(ang)},${60+50*s(ang)} A50,50 0 ${l} 1 ${60+50*c(b)},${60+50*s(b)} L${60+30*c(b)},${60+30*s(b)} A30,30 0 ${l} 0 ${60+30*c(ang)},${60+30*s(ang)}Z" fill="${PLATA_COL[r]||'#999'}"/>`;ang=b}
+  dona+=`<text x="60" y="58" text-anchor="middle" font-size="9" fill="#777">salió</text><text x="60" y="72" text-anchor="middle" font-size="13" font-weight="700">${platC(t)}</text>`;
+  return `<div class="card hero" style="margin-top:14px"><div class="k">Resultado ${a}</div><div class="big" style="color:${res<0?'#ffb4a8':'#bff0b8'}">${res>=0?'+':''}${platC(res)}</div>${q.aCob.length||q.aPag.length?`<div style="font-size:13px;color:#cfdccb">con lo que falta cobrar y pagar: ${resP>=0?'+':''}${platC(resP)}</div>`:''}
+   <svg viewBox="0 0 330 110" style="width:100%;height:110px;margin-top:6px">${linea}</svg>
+   <div style="display:flex;justify-content:space-between;font-size:10px;color:#bcd0b8"><span>Ene</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Nov</span></div>
+   <div style="font-size:12px;color:#cfdccb;margin-top:4px">La línea es la plata acumulada en el año: ${ventas.length?'sube con las ventas ('+esc(y(ventas))+') y ':''}baja todos los meses con los gastos.</div></div>
+   <div class="g2">
+    <div class="card sq" style="background:var(--v2);border:0"><div class="e">📥</div><div class="k">Entró</div><div class="mid v">${platC(q.ent)}</div></div>
+    <div class="card sq" style="background:var(--r2);border:0"><div class="e">📤</div><div class="k">Salió</div><div class="mid r">${platC(q.sal)}</div></div>
+    <div class="card sq"><div class="e">⏳</div><div class="k">A cobrar</div><div class="mid">${platC(platSum(q.aCob))}</div><div class="sub">${esc(cuentasCob||'nada')}</div></div>
+    <div class="card sq"><div class="e">🧾</div><div class="k">A pagar</div><div class="mid">${platC(platSum(q.aPag))}</div><div class="sub">${q.aPag.length?(pagMes?'fijos de '+platMesL(hoy()):'a confirmar'):'nada'}</div></div></div>
+   <div class="card"><div class="k">En qué se va</div><div style="display:flex;gap:14px;align-items:center;margin-top:8px"><svg viewBox="0 0 120 120" style="width:130px;flex:none">${dona}</svg>
+    <div class="lg" style="flex-direction:column;flex:1">${R.slice(0,7).map(([r,v])=>`<span data-act="platRubro" data-k="${esc(r)}" style="cursor:pointer"><i style="width:9px;height:9px;border-radius:3px;background:${PLATA_COL[r]||'#999'}"></i>${PLATA_EMO[r]||''} ${esc(r)} <b style="margin-left:auto">${Math.round(v/t*100)}%</b></span>`).join('')}</div></div></div>`}
 
-function platFila(m){const p=platPesos(m),ing=m.tipo==='ingreso';
-  return `<div class="plr" ${canWrite?`data-act="platEditar" data-k="${m.id}" style="cursor:pointer"`:''}><div class="grow"><div>${esc(m.detalle||platRubro(m))}${m.estado==='pendiente'?`<span class="pltag">${ing?'a cobrar':'a confirmar'}</span>`:''}</div>
-   <div class="sub">${fmt(m.fecha)} · ${esc(platRubro(m))}${m.cuenta?' · '+esc(m.cuenta):''}${m.moneda==='U$S'?' · '+platM(+m.monto,'U$S')+(m.cotiz?' a '+platM(+m.cotiz):''):''}${m.archivo?' · 📎':''}</div></div>
-   <div class="r ${ing?'plv':'plg'}">${ing?'+':'−'} ${platM(p).replace('−','')}</div></div>`}
-function platMovsHtml(){const a=PLATA.anio;let l=platMovs().filter(m=>+String(m.fecha).slice(0,4)===a);if(PLATA.ver)l=l.filter(m=>platRubro(m)===PLATA.ver);
-  if(!l.length)return `<div class="empty">No hay movimientos${PLATA.ver?' de '+esc(PLATA.ver):''} en ${a}.</div>`;
-  l.sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||'')||(x.tipo==='ingreso'?-1:1));
-  const g=new Map();for(const m of l){const k=m.fecha.slice(0,7);if(!g.has(k))g.set(k,[]);g.get(k).push(m)}
-  return (PLATA.ver?`<p class="small" style="margin-top:8px">Solo ${esc(PLATA.ver)} · <span class="a" data-act="platRubro" data-k="">ver todo</span></p>`:'')+[...g.entries()].map(([k,ms])=>{const e=ms.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+platPesos(m),0),s=ms.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+platPesos(m),0);
-    return `<h3 class="plh">${PLATA_MESES_L[+k.slice(5)-1]} ${k.slice(0,4)} <span style="text-transform:none;letter-spacing:0">· entró ${platC(e)} · salió ${platC(s)}</span></h3>${ms.map(platFila).join('')}`}).join('')}
+function platVieneHtml(){const fj=platFijos(),v=platViene(30),sem=platSemana();
+  return `<div class="card" style="margin-top:14px"><div class="k">Cada mes se van fijos</div><div class="big">${platC(fj.tot)}</div>
+   <div class="pb" style="height:14px;display:flex">${fj.grupos.map(g=>`<i style="width:${(g.tot/(fj.tot||1)*100).toFixed(1)}%;background:${g.c};border-radius:0"></i>`).join('')}</div>
+   <div class="lg" style="margin-top:8px">${fj.grupos.map(g=>`<span>${g.e} ${g.t} ${platCs(g.tot)}</span>`).join('')}</div></div>
+   <div class="card"><div class="k">Próximos 30 días</div>${v.length?v.map(x=>`<div class="row"><div class="av" ${x.ing?'style="background:var(--v2)"':''}>${x.emo}</div><div class="grow"><b>${esc(x.t)}</b><div class="sub">${esc(x.sub||'')}</div></div><b class="${x.ing?'v':'r'}" style="white-space:nowrap">${x.txt}</b></div>`).join(''):'<div class="sub" style="margin-top:6px">No hay nada cargado para los próximos 30 días.</div>'}</div>
+   <div class="card" style="background:var(--am2);border:0"><b>💬 Aviso del lunes</b><div class="sub" style="color:#6b5200">“${esc(sem.frase)}” Les llega a los 3 en el celular.</div></div>`}
 
 function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cuenta)continue;if(!g.has(m.cuenta))g.set(m.cuenta,[]);g.get(m.cuenta).push(m)}
-  // el herrero: lo que está cargado en la app con precio en el mes (herradas y desvases), para controlar contra lo que se le paga
-  const mes=hoy().slice(0,7),her=S.eventos.filter(e=>!e.anulado&&(e.fecha||'').startsWith(mes)&&+e.precio>0&&/Herrad|Desvas/i.test(e.tipo||'')),herT=her.reduce((s,e)=>s+(+e.precio),0);
-  const tarj=[...g.entries()].sort((x,y)=>x[0].localeCompare(y[0])).map(([c,ms])=>{ms.sort((x,y)=>(x.fecha||'').localeCompare(y.fecha||''));
-    const pend=ms.filter(m=>m.estado==='pendiente'),hech=ms.filter(m=>m.estado!=='pendiente'),usd=ms.every(m=>m.moneda==='U$S');
-    const sum=l=>usd?platM(l.reduce((s,m)=>s+(+m.monto||0),0),'U$S'):platM(l.reduce((s,m)=>s+platPesos(m),0));
-    return `<div class="panel" style="margin-top:10px"><h3>${esc(c)} ${pend.length?`<span class="pltag">${pend.length} pendiente${pend.length>1?'s':''}</span>`:'<span class="pltag" style="background:var(--ok-bg);color:var(--ok)">al día</span>'}</h3>
-     <p class="small muted">${hech.length?(ms[0].tipo==='ingreso'?'Cobrado ':'Pagado ')+sum(hech):''}${pend.length?' · falta '+sum(pend):''}</p>${ms.map(platFila).join('')}</div>`}).join('');
-  return `${her.length?`<div class="panel" style="margin-top:10px"><h3>Herrero · lo cargado en la app en ${PLATA_MESES_L[+mes.slice(5)-1]}</h3><p>${plural(her.length,'trabajo','trabajos')} con precio: <b>${platM(herT)}</b></p><p class="small muted">Sale de las herradas y desvases cargados con precio. Sirve para controlar contra lo que se le paga.</p></div>`:''}
-   ${tarj||'<div class="empty">Las cuentas aparecen cuando un movimiento tiene “con quién” (ej. el herrero, un comprador, un pensionado).</div>'}`}
+  const out=[],unaVez=[];
+  // las ventas en cuotas y las ventas de una vez
+  for(const [c,ms] of [...g.entries()].filter(([c,ms])=>ms.every(m=>m.tipo==='ingreso'&&platRubro(m)==='Ventas'))){ms.sort((a,b)=>a.fecha.localeCompare(b.fecha));
+    const usd=ms.every(m=>m.moneda==='U$S'),tot=usd?platSum(ms,m=>+m.monto):platSum(ms),pend=ms.filter(m=>m.estado==='pendiente'),falta=usd?platSum(pend,m=>+m.monto):platSum(pend),$=n=>usd?platU(n):platC(n);
+    const que=(ms[0].detalle||'').replace(/^(Cuota|Venta)\s+/i,'');
+    if(ms.length>1){let prox=false;out.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>🐴 ${esc(c)}</b><span class="tag ${falta?'':'ok'}">${falta?'falta '+$(falta):'cobrado'}</span></div><div class="sub">${esc(que)} · ${$(tot)} en ${ms.length} cuotas</div>
+      <div style="display:flex;gap:6px;margin-top:10px">${ms.map(m=>{const mes=PLATA_MESES[+m.fecha.slice(5,7)-1],dud=/a confirmar|¿/i.test(m.nota||'');if(m.estado!=='pendiente')return `<div class="cuota ok">✓ ${mes}</div>`;const cl=prox?'':'prox';prox=true;return `<div class="cuota ${cl}">${dud?'¿'+mes+'?':mes}</div>`}).join('')}</div></div>`)}
+    else unaVez.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>🏇 ${esc(c)}</b><span class="tag ${falta?'':'ok'}">${falta?'a cobrar':'cobrado'}</span></div><div class="sub">${esc(que)} · ${$(tot)}</div></div>`)}
+  // el herrero
+  const h=platHerrero();if(h.ult||h.ev.length){const pt=h.pagado+h.debe;out.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>🔨 Martín (herrero)</b><span class="tag ok">${h.ult?'al día al '+platDD(h.ult.fecha):'sin pagos'}</span></div>
+    <div class="sub">${h.ev.length?'Desde el último pago: '+esc(h.que.replace(/ · \d\d\/\d\d$/,''))+' · '+platM(h.debe):'No hay trabajos nuevos desde el último pago.'}</div><div class="pb"><i style="width:${pt?(h.pagado/pt*100).toFixed(0):100}%"></i></div>
+    <div class="sub" style="margin-top:4px">Pagado en ${hoy().slice(0,4)}: ${platC(h.pagado)} en plata${platCfg().herreroCredito?' + '+esc(platCfg().herreroCredito):''}</div></div>`)}
+  // el pastoreo de cada pensionado
+  if(typeof pastDuenos==='function'&&typeof pastTar==='function'&&pastTar())for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);
+    out.push(`<div class="card" data-act="pastoreo" data-dueno="${esc(d)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><b>🌾 ${esc(d)}</b><b class="v">${pastPlata(q.total)}</b></div><div class="sub">Pastoreo al ${platDD(q.fin)} · ${q.caballos} caballos${q.crias?' + '+q.crias+' crías':''} · después ≈ ${pastMon()} ${Math.round(q.mensual).toLocaleString('es-AR')} por mes</div></div>`)}catch(e){}}
+  out.push(...unaVez);
+  // otras cuentas con algo pendiente
+  for(const [c,ms] of g.entries()){if(ms.every(m=>m.tipo==='ingreso'&&platRubro(m)==='Ventas')||/herrero/i.test(c))continue;const pend=ms.filter(m=>m.estado==='pendiente');if(!pend.length)continue;
+    const ing=pend[0].tipo==='ingreso';out.push(`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><b>${PLATA_EMO[platRubro(pend[0])]||'💵'} ${esc(c)}</b><span class="tag">${ing?'a cobrar':'a pagar'} ${platC(platSum(pend))}</span></div><div class="sub">${pend.map(m=>esc(m.detalle||platRubro(m))+' · '+platDD(m.fecha)).join(' · ')}</div></div>`)}
+  // cuánto cuesta un caballo
+  const a=+hoy().slice(0,4),q=platAnio(a),meses=q.meses.filter((v,i)=>q.l.some(m=>m.tipo==='gasto'&&+m.fecha.slice(5,7)===i+1)).length||1,prop=activos().filter(c=>c.categoria!=='Pensionadas').length;
+  if(prop){const gas=Object.values(q.rub).reduce((s,v)=>s+v,0),usd=gas/meses/prop/platCotiz(),past=typeof pastTar==='function'&&pastTar()?+pastTar().vacia:0;
+    out.push(`<div class="card" style="background:#141414;color:#fff;border:0"><div class="k" style="color:#aaa">🐴 Cuánto cuesta un caballo</div>
+     <div style="display:flex;align-items:flex-end;gap:16px;margin-top:8px"><div><div class="big">${platU(usd)}</div><div style="font-size:12px;color:#aaa">por mes cada uno (${prop} propios)</div></div>${past?`<div style="flex:1"><div style="font-size:12px;color:#aaa">el pastoreo se cobra</div><div class="pb" style="background:#333"><i style="width:${Math.min(100,usd/past*100).toFixed(0)}%;background:#c9a227"></i></div><div style="font-size:12px;color:#ddd;margin-top:3px">${pastPlata(past)} → ${past>=usd?'cubre el costo':'no cubre el costo'}</div></div>`:''}</div></div>`)}
+  return out.join('')||'<div class="card">Las cuentas aparecen cuando un movimiento tiene “con quién” (ej. el herrero, un comprador, un pensionado).</div>'}
+
+function platFila(m){const p=platPesos(m),ing=m.tipo==='ingreso';
+  return `<div class="row" ${canWrite?`data-act="platEditar" data-k="${m.id}" style="cursor:pointer"`:''}><div class="av" ${ing?'style="background:var(--v2)"':''}>${PLATA_EMO[platRubro(m)]||'💵'}</div><div class="grow"><b>${esc(m.detalle||platRubro(m))}</b>${m.estado==='pendiente'?` <span class="tag">${ing?'a cobrar':'a confirmar'}</span>`:''}
+   <div class="sub">${platDD(m.fecha)} · ${esc(platRubro(m))}${m.cuenta?' · '+esc(m.cuenta):''}${m.moneda==='U$S'?' · '+platM(+m.monto,'U$S')+(m.cotiz?' × '+Math.round(+m.cotiz).toLocaleString('es-AR'):''):''}${m.archivo?' 📎':''}</div></div>
+   <b class="${ing?'v':'r'}" style="white-space:nowrap">${ing?'+':'−'}${platM(p).replace('−','').replace('$ ','')}</b></div>`}
+function platMovsHtml(){let l=platMovs();if(PLATA.ver)l=l.filter(m=>platRubro(m)===PLATA.ver);
+  const bot=canWrite?`<div style="display:flex;gap:10px;margin-top:14px"><button class="btn2" style="background:#111" data-act="platNuevo" data-k="gasto">− Gasto</button><button class="btn2" style="background:var(--v)" data-act="platNuevo" data-k="ingreso">+ Ingreso</button></div>`:'';
+  if(!l.length)return bot+`<div class="card">No hay movimientos${PLATA.ver?' de '+esc(PLATA.ver):''}.</div>`;
+  l.sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||'')||(x.tipo==='ingreso'?-1:1));
+  const g=new Map();for(const m of l){const k=m.fecha.slice(0,7);if(!g.has(k))g.set(k,[]);g.get(k).push(m)}
+  return bot+(PLATA.ver?`<p class="sub" style="margin-top:10px">Solo ${esc(PLATA.ver)} · <span class="a" data-act="platRubro" data-k="" style="text-decoration:underline;cursor:pointer">ver todo</span></p>`:'')+[...g.entries()].map(([k,ms])=>{const e=platSum(ms.filter(m=>m.tipo==='ingreso')),s=platSum(ms.filter(m=>m.tipo==='gasto'));
+    return `<div class="mh">${PLATA_MESES_L[+k.slice(5)-1]} ${k.slice(0,4)} · entró ${platC(e)} · salió ${platC(s)}</div><div class="card" style="margin-top:4px;padding:4px 14px">${ms.map(platFila).join('')}</div>`}).join('')}
 
 /* ---- cargar o cambiar un movimiento ---- */
 function platForm(m){const nuevo=!m.id,ing=m.tipo==='ingreso',rub=ing?PLATA_INGRESOS:PLATA_GASTOS,cuentas=[...new Set(platMovs().map(x=>x.cuenta).filter(Boolean))];

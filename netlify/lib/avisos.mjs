@@ -146,6 +146,19 @@ export function avisosDelDia(filas, hoy = hoyAR()) {
   return [avisoDiario(filas, hoy), lunes ? avisoSemanal(filas, hoy) : null].filter(Boolean);
 }
 
+// Plata (lunes, solo a Tomás, Francisco y Juan): lo que entra y sale en la semana. Misma frase que la app (plata.js, platSemana).
+const PESOS = (n) => { const a = Math.abs(n); return a >= 1e6 ? '$ ' + (a / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M' : a >= 1e3 ? '$ ' + Math.round(a / 1e3).toLocaleString('es-AR') + ' mil' : '$ ' + Math.round(a); };
+export function avisoPlata(filas, hoy = hoyAR()) {
+  const cfg = (filas.find(f => f.id === 'cfg') || {}).data || {}, cot = +cfg.cotiz || 1525, en7 = addDays(hoy, 7);
+  const movs = filas.map(f => f.data).filter(m => (m.tipo === 'gasto' || m.tipo === 'ingreso') && m.estado === 'pendiente' && m.fecha <= en7);
+  const pesos = m => m.moneda === 'U$S' ? (+m.monto || 0) * (+m.cotiz || cot) : (+m.monto || 0);
+  const ent = movs.filter(m => m.tipo === 'ingreso').map(m => (m.moneda === 'U$S' ? 'U$S ' + Math.round(+m.monto).toLocaleString('es-AR') : PESOS(pesos(m))) + ' de ' + (m.cuenta || m.detalle || 'cobros').replace(/^(Alejo|Felipe) /, ''));
+  const gas = movs.filter(m => m.tipo === 'gasto'), sue = gas.filter(m => m.rubro === 'Sueldos').reduce((s, m) => s + pesos(m), 0), tot = gas.reduce((s, m) => s + pesos(m), 0);
+  const sal = sue ? PESOS(sue) + ' de sueldos' + (tot > sue ? ' y ' + PESOS(tot - sue) + ' de otros gastos' : '') : tot ? PESOS(tot) : '';
+  if (!ent.length && !sal) return null;
+  return { title: 'Doña Cecilia · Plata de la semana', body: 'Esta semana ' + (ent.length ? 'entran ' + ent.join(' y ') : '') + (ent.length && sal ? ' y ' : '') + (sal ? 'salen ' + sal : '') + '.', url: '/', tag: 'dc-plata' };
+}
+
 // Manda un aviso a una lista de celulares. Devuelve los que ya no existen para borrarlos.
 export async function enviar({ publica, privada, subs }, aviso) {
   if (!publica || !privada) throw new Error('Todavía no hay claves de notificaciones: activalas desde la app.');
