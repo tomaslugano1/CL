@@ -62,10 +62,12 @@ function pastCuenta(dueno){const l=(pastDuenos().get(dueno)||[]).map(c=>({c,lleg
   const ids=new Set(l.map(x=>x.c.id)),enPer=e=>ids.has(e.caballoId)&&e.fecha>=ini&&e.fecha<=fin;
   const desv=S.eventos.filter(e=>enPer(e)&&e.tipo==='Desvasada'&&!['destete','pie'].includes(pastCat(byId(e.caballoId),e.fecha).k));
   const aparte=S.eventos.filter(e=>enPer(e)&&(['Veterinario','Vacuna','Desparasitación','Anemia','Muelas'].includes(e.tipo)||(e.tipo==='Desvasada'&&['destete','pie'].includes(pastCat(byId(e.caballoId),e.fecha).k))));
+  // herrajes: los paga el dueño directo al herrero, pero van en el cuadro (Tomás, 18/12)
+  const herr=S.eventos.filter(e=>enPer(e)&&!e.anulado&&e.tipo==='Herrada');
   const partos=S.eventos.filter(e=>enPer(e)&&e.tipo==='Parición').sort((a,b)=>a.fecha.localeCompare(b.fecha));
   const prox=act.filter(x=>['prenada','ultimo'].includes(x.cat.k)).map(x=>({c:x.c,s:pastServs(x.c).find(s=>s.estado==='Preñada')})).filter(x=>x.s?.fpp);
   return {dueno,act,ini,fin,ch,grupos,total:grupos.reduce((n,g)=>n+g.imp,0),mensual:act.reduce((n,x)=>n+x.precio,0),
-    caballos:act.filter(x=>x.cat.k!=='pie').length,crias:act.filter(x=>x.cat.k==='pie').length,desv,aparte,partos,prox}}
+    caballos:act.filter(x=>x.cat.k!=='pie').length,crias:act.filter(x=>x.cat.k==='pie').length,desv,aparte,herr,partos,prox}}
 
 // filas de "Tus caballos": los lotes grandes del mismo día y la misma categoría van en un solo renglón
 function pastFilas(q){const filas=[],usados=new Set(),madreDe=new Map();
@@ -121,9 +123,9 @@ function pastResumen(q){
   const lotes=new Map();for(const g of q.grupos){const k=g.lleg;if(!lotes.has(k))lotes.set(k,{lleg:k,n:g.l.length,desde:g.desde,hasta:g.hasta,dias:0,imp:0});const L=lotes.get(k);L.dias+=g.dias;L.imp+=g.imp;L.n=Math.max(L.n,g.l.length);if(g.desde<L.desde)L.desde=g.desde;if(g.hasta>L.hasta)L.hasta=g.hasta}
   const cobro=[...lotes.values()].sort((a,b)=>(a.lleg||'').localeCompare(b.lleg||'')).map(L=>({a:plural(L.n,'caballo','caballos')+' · '+(L.n===1?'llegó':'llegaron')+' el '+pastDD(L.lleg),b:pastDD(L.desde)+' al '+pastDD(L.hasta)+' · '+L.dias+' días',c:pastPlata(L.imp)}));
   // lo que se hizo: un renglón por día y trabajo ("30/11 · Desvase · 5 yeguas · incluido")
-  const NOM={Desvasada:'Desvase',Desparasitación:'Desparasitación',Vacuna:'Vacuna',Veterinario:'Veterinario',Anemia:'Anemia',Muelas:'Muelas'};
-  const hechos=new Map();for(const [e,inc] of [...q.desv.map(e=>[e,1]),...q.aparte.map(e=>[e,0])]){const k=e.fecha+'|'+e.tipo+'|'+inc;if(!hechos.has(k))hechos.set(k,{f:e.fecha,t:NOM[e.tipo]||e.tipo,inc,l:[]});hechos.get(k).l.push(byId(e.caballoId))}
-  const trabajos=[...[...hechos.values()].map(h=>({f:h.f,a:h.t,b:h.l.length>3?(h.l.every(c=>c?.sexo==='Hembra')?plural(h.l.length,'yegua','yeguas'):plural(h.l.length,'caballo','caballos')):h.l.map(c=>c?.nombre||'').join(', '),c:h.inc?'incluido':'aparte'})),
+  const NOM={Herrada:'Herraje',Desvasada:'Desvase',Desparasitación:'Desparasitación',Vacuna:'Vacuna',Veterinario:'Veterinario',Anemia:'Anemia',Muelas:'Muelas'};
+  const hechos=new Map();for(const [e,inc] of [...q.desv.map(e=>[e,1]),...q.aparte.map(e=>[e,0]),...(q.herr||[]).map(e=>[e,2])]){const k=e.fecha+'|'+e.tipo+'|'+inc;if(!hechos.has(k))hechos.set(k,{f:e.fecha,t:NOM[e.tipo]||e.tipo,inc,l:[]});hechos.get(k).l.push(byId(e.caballoId))}
+  const trabajos=[...[...hechos.values()].map(h=>({f:h.f,a:h.t,b:h.l.length>3?(h.l.every(c=>c?.sexo==='Hembra')?plural(h.l.length,'yegua','yeguas'):plural(h.l.length,'caballo','caballos')):h.l.map(c=>c?.nombre||'').join(', '),c:h.inc===2?'a tu cargo':h.inc?'incluido':'aparte'})),
     ...q.partos.map(e=>{const m=byId(e.caballoId);return {f:e.fecha,a:'Parto',b:(m?.nombre||'')+(/hembra/i.test(e.detalle||'')?' · hembra':/macho/i.test(e.detalle||'')?' · macho':''),c:'bien'}})].sort((a,b)=>a.f.localeCompare(b.f));
   return {cobro,trabajos,periodo:pastDD(q.ini)+' al '+fmt(q.fin)}}
 
