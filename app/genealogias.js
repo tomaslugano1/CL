@@ -59,6 +59,9 @@ const PEDIGRIS={
   'IRENITA MAÑOSO':['ENIGMA PETRUS','IRENITA DESTREZA','2022-11-17','Macho','Alazán','La Irenita S.A.'],
   'IRENITA SUTILEZA':['CLARIN','SUGERENCIA','2004','Hembra','Alazán tostado',''],
   'ELLERSTINA PORTUARIA':['EL SOL','LAMBADA','1996-01-06','Hembra','Alazán','Ellerstina S.A.'],
+  // madre de Pitufa (registro ELOVERO PITUFA, foto que mandó Tomás el 19/12/2026)
+  'CHALO PETUNIA':['GETE ZORRINO','PENNY','2005','Hembra','Alazán',''],
+  'GETE ZORRINO':['PUCARA','PINTORA','1998','Macho','Alazán',''],
   'EL SOL':['TOP SECRET','GAUCHA ACHA','1987','Macho','Alazán',''],
   // ---- PODEROSA (Poderosa Soy, SP, de San Leonardo): su sangre, de la captura del registro que mandó Tomás el 2/11/2026 ----
   'PODEROSA SOY':['PODERIO','FOSCARILLA','2008-08-23','Hembra','Zaino','San Leonardo'],
