@@ -319,13 +319,16 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
     {k:'mad',emo:'🤰',t:'La madre',edad:'11 meses de preñez',txt:'Lo que cuesta la yegua por cada potrillo: la preñez y el tiempo que queda vacía (no todas quedan preñadas): 1,4 años.',m:16.8,
      l:[...vivir(16.8,['🔨 Desvases',hz.mad.v]),['🧪 Inseminación (Irenita Porrón)',insU*cot,!insU]]},
     {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 3 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar.',m:36,l:vivir(36,['🔨 Desvases',hz.pot.v])},
-    {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'De cada 5 potrillos, 1 no llega a la doma (este año murieron 2 de 10). Su costo lo pagan los que siguen.',m:0,l:[]},
+    {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'',m:0,l:[]},
     {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 3 a 4 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
     {k:'hec',emo:'🐴',t:'Hechura',edad:'de 4 a 5 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)])},
     {k:'jug',emo:'🏑',t:'Jugando',edad:'de 5 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:24,l:vivir(24,['🔨 Herrero',hz.jug.v])}];
   const tot=e=>e.l.reduce((s,x)=>s+(x[1]||0),0);
-  const per=E.find(e=>e.k==='per');per.l=[['Un cuarto de la madre y del potrillo',(tot(E[0])+tot(E[1]))*0.25]];
-  E.forEach(e=>e.tot=tot(e));
+  const per=E.find(e=>e.k==='per'),uno=tot(E[0])+tot(E[1]),u=v=>platU(v/cot);
+  per.edad='de cada 5, llega 1 menos';
+  per.txt='Este año murieron 2 de 10 potrillos: 1 de cada 5. Lo que se gastó en el que se muere no se pierde: lo pagan los 4 que siguen.';
+  per.l=[['Cada potrillo, hasta los 3 años (madre + potrillo)',uno],['Nacen 5: 5 × '+u(uno),uno*5],['Llegan 4: '+u(uno*5)+' ÷ 4',uno*1.25],['Lo que suma a cada uno: '+u(uno*1.25)+' − '+u(uno),uno*0.25]];
+  E.forEach(e=>e.tot=e.k==='per'?uno*0.25:tot(e));
   const total=E.reduce((s,e)=>s+e.tot,0);
   return {E,rub,base,comun,afuera,n,hz,domaU,insU,total,totalU:total/cot,cot,desde,
     criarU:total/cot}}
@@ -334,7 +337,7 @@ function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
     <div style="display:flex;align-items:center;gap:10px"><div class="av" style="font-size:20px">${e.emo}</div><div class="grow" style="flex:1;min-width:0"><b>${e.t}</b><div class="sub">${e.edad}${e.m?(e.edad?' · ':'')+(e.m>=12?(x=>x.toLocaleString('es-AR')+(x===1?' año':' años'))(Math.round(e.m/1.2)/10)+' en la quinta':e.m+' meses'):''}</div></div>
      <div style="text-align:right;white-space:nowrap"><b>${U(e.tot)}</b><div class="sub">${platC(e.tot)}</div></div></div>
     <div class="sub" style="margin:6px 0 4px">${e.txt}</div>
-    ${e.l.map(([t,v,falta])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px solid #0000000d"><span>${t}</span><span style="white-space:nowrap">${falta?'<i class="sub">falta el dato</i>':platC(v)}</span></div>`).join('')}
+    ${e.l.map(([t,v,falta])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px solid #0000000d"><span>${t}</span><span style="white-space:nowrap">${falta?'<i class="sub">falta el dato</i>':e.k==='per'?U(v):platC(v)}</span></div>`).join('')}
     <div class="sub" style="text-align:right;margin-top:4px">acumulado: <b>${U(ac)}</b></div></div>`};
   const ventas=S.caballos.filter(c=>c.estado==='Vendido'&&c.bajaFecha&&c.bajaFecha>q.desde).map(c=>{const t=String(c.bajaPrecio||''),u=platNum(t);return {c,u:/US|U\$S|USD/i.test(t)||u<1e5?u:u/q.cot}}).filter(x=>x.u>0).sort((a,b)=>b.u-a.u);
   pantalla('Cuánto sale un caballo',`<div class="plx">
