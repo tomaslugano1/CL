@@ -44,9 +44,17 @@ const platQuien=m=>(m.cuenta||'').replace(/^Alejo /,'').replace(/^Felipe /,'');
 
 /* ---- las cuentas de un mes y del año ----
    "Entró" = lo cobrado. "Salió" = lo pagado más lo que hay que pagar ese mes (los fijos a confirmar). */
-function platMes(ym){const l=platMovs().filter(m=>String(m.fecha).slice(0,7)===ym);
-  const ent=platSum(l.filter(m=>m.tipo==='ingreso'&&m.estado!=='pendiente')),sal=platSum(l.filter(m=>m.tipo==='gasto'));return {ent,sal,res:ent-sal,l}}
-function platAnio(a){const l=platMovs().filter(m=>+String(m.fecha).slice(0,4)===a),h=l.filter(m=>m.estado!=='pendiente'),p=l.filter(m=>m.estado==='pendiente');
+// lo que se va a cobrar de pastoreo (Pistone…): cuenta como ingreso a cobrar el día que cierra el período (Tomás, 25/12).
+// Al marcarlo "Cobrado", la app crea el ingreso de verdad y este deja de aparecer.
+function platEsperados(){const out=[];if(typeof pastDuenos!=='function'||typeof pastTar!=='function'||!pastTar())return out;
+  for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);if(!(q.total>0))continue;
+    out.push({id:'past-'+d,virt:1,tipo:'ingreso',fecha:q.fin,rubro:'Pastoreo',detalle:'Pastoreo '+d.split(' ').pop()+' hasta el '+platDD(q.fin),moneda:pastMon()==='U$S'?'U$S':'$',monto:Math.round(q.total*100)/100,estado:'pendiente',cuenta:d})}catch(e){}}
+  return out}
+const platTodos=()=>platMovs().concat(platEsperados());
+function platMes(ym){const l=platTodos().filter(m=>String(m.fecha).slice(0,7)===ym);
+  // entra lo cobrado y lo que hay que cobrar ese mes (cuotas de Sagasti, pastoreo), igual que los gastos
+  const ent=platSum(l.filter(m=>m.tipo==='ingreso')),sal=platSum(l.filter(m=>m.tipo==='gasto'));return {ent,sal,res:ent-sal,l}}
+function platAnio(a){const l=platTodos().filter(m=>+String(m.fecha).slice(0,4)===a),h=l.filter(m=>m.estado!=='pendiente'),p=l.filter(m=>m.estado==='pendiente');
   const meses=Array.from({length:12},(_,i)=>{const x=l.filter(m=>+m.fecha.slice(5,7)===i+1&&m.estado!=='pendiente');return platSum(x.filter(m=>m.tipo==='ingreso'))-platSum(x.filter(m=>m.tipo==='gasto'))});
   const rub={};for(const m of l.filter(m=>m.tipo==='gasto'))rub[platRubro(m)]=(rub[platRubro(m)]||0)+platPesos(m);
   return {l,ent:platSum(h.filter(m=>m.tipo==='ingreso')),sal:platSum(h.filter(m=>m.tipo==='gasto')),aCob:p.filter(m=>m.tipo==='ingreso'),aPag:p.filter(m=>m.tipo==='gasto'),meses,rub}}
@@ -236,7 +244,7 @@ function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cu
   return out.join('')||'<div class="card">Las cuentas aparecen cuando un movimiento tiene “con quién” (ej. el herrero, un comprador, un pensionado).</div>'}
 
 function platFila(m){const p=platPesos(m),ing=m.tipo==='ingreso';
-  return `<div class="row" ${canWrite?`data-act="platEditar" data-k="${m.id}" style="cursor:pointer"`:''}><div class="av" ${ing?'style="background:var(--v2)"':''}>${PLATA_EMO[platRubro(m)]||'💵'}</div><div class="grow"><b>${esc(m.detalle||platRubro(m))}</b>${m.estado==='pendiente'?` <span class="tag">${ing?'a cobrar':'a confirmar'}</span>`:''}
+  return `<div class="row" ${m.virt?`data-act="pastoreo" data-dueno="${esc(m.cuenta)}" style="cursor:pointer"`:canWrite?`data-act="platEditar" data-k="${m.id}" style="cursor:pointer"`:''}><div class="av" ${ing?'style="background:var(--v2)"':''}>${PLATA_EMO[platRubro(m)]||'💵'}</div><div class="grow"><b>${esc(m.detalle||platRubro(m))}</b>${m.estado==='pendiente'?` <span class="tag">${ing?'a cobrar':'a confirmar'}</span>`:''}
    <div class="sub">${platDD(m.fecha)} · ${esc(platRubro(m))}${m.cuenta?' · '+esc(m.cuenta):''}${m.moneda==='U$S'?' · '+platM(+m.monto,'U$S')+(m.cotiz?' × '+Math.round(+m.cotiz).toLocaleString('es-AR'):''):''}${m.archivo?' 📎':''}</div></div>
    <b class="${ing?'v':'r'}" style="white-space:nowrap">${ing?'+':'−'}${platM(p).replace('−','').replace('$ ','')}</b></div>`}
 function platMovsHtml(){let l=platMovs();if(PLATA.ver)l=l.filter(m=>platRubro(m)===PLATA.ver);
