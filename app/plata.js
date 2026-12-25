@@ -206,7 +206,7 @@ function platResumenHtml(){const a=+hoy().slice(0,4),q=platAnio(a);if(!q.l.lengt
     <div class="card sq" style="background:var(--r2);border:0" ${pd('Salió en '+a,q.l.filter(m=>m.tipo==='gasto'&&m.estado!=='pendiente'))}><div class="e">📤</div><div class="k">Salió</div><div class="mid r">${platC(q.sal)}</div></div>
     <div class="card sq" ${pd('A cobrar',q.aCob)}><div class="e">⏳</div><div class="k">A cobrar</div><div class="mid">${platC(platSum(q.aCob))}</div><div class="sub">${esc(cuentasCob||'nada')}</div></div>
     <div class="card sq" ${pd('A pagar',q.aPag)}><div class="e">🧾</div><div class="k">A pagar</div><div class="mid">${platC(platSum(q.aPag))}</div><div class="sub">${q.aPag.length?(pagMes?'fijos de '+platMesL(hoy()):'a confirmar'):'nada'}</div></div></div>
-   <div class="card" data-act="platCosto" role="button" tabindex="0" style="margin-top:10px;display:flex;align-items:center;gap:12px"><div class="av" style="font-size:22px">🐴</div><div class="grow"><b>Cuánto sale un caballo ›</b><div class="sub">Por mes: ${platC(platCosto().base)} cada uno · criar uno hasta jugar: ${platU(platCosto().criarU)}</div></div></div>
+   <div class="card" data-act="platCosto" role="button" tabindex="0" style="margin-top:10px;display:flex;align-items:center;gap:12px"><div class="av" style="font-size:22px">🐴</div><div class="grow"><b>Cuánto sale un caballo ›</b><div class="sub">Un caballo en la quinta: ${platC(platCosto().base)} por mes · hasta venderlo a los 7 años: ${platU(platCosto().totalU)}</div></div></div>
    <div class="card"><div class="k">En qué se va</div><div style="display:flex;gap:14px;align-items:center;margin-top:8px"><svg viewBox="0 0 120 120" style="width:130px;flex:none">${dona}</svg>
     <div class="lg" style="flex-direction:column;flex:1">${R.slice(0,7).map(([r,v])=>`<span ${pd((PLATA_EMO[r]||'')+' '+r+' · '+a,q.l.filter(m=>m.tipo==='gasto'&&platRubro(m)===r))}><i style="width:9px;height:9px;border-radius:3px;background:${PLATA_COL[r]||'#999'}"></i>${PLATA_EMO[r]||''} ${esc(r)} <b style="margin-left:auto">${Math.round(v/t*100)}%</b></span>`).join('')}</div></div></div>`}
 
@@ -297,45 +297,56 @@ if(window.EXTRA_ACTS){
 }
 
 /* ================= Cuánto sale un caballo (Tomás, 25/12/2026) =================
-   Con los gastos de los últimos 12 meses: lo que comparten todos los caballos de la quinta (sueldos, campo, veterinaria)
-   dividido por los caballos propios que están en la quinta. Herrero por etapa, con lo cargado en la app.
-   Doma: U$S 1.500 por caballo (o lo que diga la config). Inseminaciones: cuando Tomás pase el número (cfg.inseminacion, en U$S). */
+   Con los gastos de los últimos 12 meses: sueldos, campo (pasturas, siembras, rollos) y veterinaria los comparten
+   todos los caballos propios que están en la quinta: se dividen por cabeza. El herrero va por etapa, con lo cargado en la app.
+   La vida de un caballo hasta venderlo jugando (≈7 años): la madre que lo gesta, potrillo hasta los 3, doma con Piri,
+   hechura y jugando. Doma: U$S 1.500 (cfg.domaUSD). Inseminación: cuando Tomás pase el número (cfg.inseminacion, en U$S). */
 const PLATA_COMUN=['Sueldos','Campo','Veterinaria'];
-const PLATA_ETAPAS=[['pot','🐣','Potrillo',['Potrillos']],['mad','🤰','Madre',['Madres']],['jug','🏑','Jugando',['Hechura','Jugadores','Descanso']]];
+const PLATA_COMUN_TXT={Sueldos:'👷 Sueldos',Campo:'🌾 Campo: pasturas, siembras y rollos',Veterinaria:'💉 Veterinaria'};
 function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platCotiz();
   const g=platMovs().filter(m=>m.tipo==='gasto'&&m.fecha>desde&&m.fecha<=h);
-  const comun=platSum(g.filter(m=>PLATA_COMUN.includes(platRubro(m))));
+  const quinta=activos().filter(c=>c.categoria!=='Pensionadas'&&c.categoria!=='Doma'),n=Math.max(1,quinta.length);
+  const rub={};for(const r of PLATA_COMUN)rub[r]=platSum(g.filter(m=>platRubro(m)===r))/12/n;   // por caballo, por mes
+  const base=Object.values(rub).reduce((a,b)=>a+b,0),comun=base*12*n;
   const afuera=platSum(g.filter(m=>['Parque','Servicios','Alquileres','Impuestos'].includes(platRubro(m))));
-  const quinta=activos().filter(c=>c.categoria!=='Pensionadas'&&c.categoria!=='Doma');
-  const n=Math.max(1,quinta.length),base=comun/12/n;
   const herr=S.eventos.filter(e=>!e.anulado&&+e.precio>0&&/Herrad|Desvas/i.test(e.tipo||'')&&e.fecha>desde&&e.fecha<=h);
-  const et={};for(const [k,emo,t,cats] of PLATA_ETAPAS){const l=quinta.filter(c=>cats.includes(c.categoria)),ids=new Set(l.map(c=>c.id));
-    const hz=herr.filter(e=>ids.has(e.caballoId)).reduce((s,e)=>s+(+e.precio),0)/12/Math.max(1,l.length);et[k]={emo,t,n:l.length,herr:hz,mes:base+hz,l}}
-  const domaU=+cfg.domaUSD||1500,doma=domaU*cot,insU=+cfg.inseminacion||0,ins=insU*cot;
-  et.mad.mes+=ins/12;
-  // criar uno hasta que juega: 1,4 años de madre por potrillo, 3,5 años de potrillo, la doma y 1 año de hechura; se pierde 1 de cada 5 antes de la doma
-  const antes=(et.mad.mes*12*1.4+et.pot.mes*12*3.5+ins)/0.8,criar=antes+doma+et.jug.mes*12;
-  return {comun,afuera,n,base,et,domaU,doma,insU,criar,criarU:criar/cot,antes,cot,desde}}
-function pantallaCosto(){const q=platCosto(),e=q.et,U=v=>platU(v/q.cot);
-  const fila=(emo,t,sub,v,vu,act='')=>`<div class="row" ${act}><div class="av">${emo}</div><div class="grow"><b>${t}</b><div class="sub">${sub}</div></div><div style="text-align:right;white-space:nowrap"><b>${v}</b><div class="sub">${vu}</div></div></div>`;
+  const herrMes=cats=>{const l=quinta.filter(c=>cats.includes(c.categoria)),ids=new Set(l.map(c=>c.id));return {n:l.length,v:herr.filter(e=>ids.has(e.caballoId)).reduce((s,e)=>s+(+e.precio),0)/12/Math.max(1,l.length)}};
+  const hz={mad:herrMes(['Madres']),pot:herrMes(['Potrillos']),hec:herrMes(['Hechura','Descanso']),jug:herrMes(['Jugadores'])};
+  const domaU=+cfg.domaUSD||1500,insU=+cfg.inseminacion||0;
+  // las etapas: meses que la quinta mantiene al caballo y lo propio de cada una
+  const vivir=(m,h)=>[...PLATA_COMUN.map(r=>[PLATA_COMUN_TXT[r],rub[r]*m]),...(h?[[h[0],h[1]*m]]:[])];
+  const E=[
+    {k:'mad',emo:'🤰',t:'La madre',edad:'11 meses de preñez',txt:'Lo que cuesta la yegua por cada potrillo: la preñez y el tiempo que queda vacía (no todas quedan preñadas): 1,4 años.',m:16.8,
+     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v]),['🧪 Inseminación (Irenita Porrón)',insU*cot,!insU]]},
+    {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 3 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar.',m:36,l:vivir(36,['🔨 Desvases',hz.pot.v])},
+    {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'De cada 5 potrillos, 1 no llega a la doma (este año murieron 2 de 10). Su costo lo pagan los que siguen.',m:0,l:[]},
+    {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 3 a 4 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
+    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 4 a 5 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)])},
+    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 5 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:24,l:vivir(24,['🔨 Herrero',hz.jug.v])}];
+  const tot=e=>e.l.reduce((s,x)=>s+(x[1]||0),0);
+  const per=E.find(e=>e.k==='per');per.l=[['Un cuarto de la madre y del potrillo',(tot(E[0])+tot(E[1]))*0.25]];
+  E.forEach(e=>e.tot=tot(e));
+  const total=E.reduce((s,e)=>s+e.tot,0);
+  return {E,rub,base,comun,afuera,n,hz,domaU,insU,total,totalU:total/cot,cot,desde,
+    criarU:total/cot}}
+function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
+  const etapa=e=>{ac+=e.tot;return `<div class="card" style="margin-top:8px;padding:12px 14px">
+    <div style="display:flex;align-items:center;gap:10px"><div class="av" style="font-size:20px">${e.emo}</div><div class="grow" style="flex:1;min-width:0"><b>${e.t}</b><div class="sub">${e.edad}${e.m?(e.edad?' · ':'')+(e.m>=12?(x=>x.toLocaleString('es-AR')+(x===1?' año':' años'))(Math.round(e.m/1.2)/10)+' en la quinta':e.m+' meses'):''}</div></div>
+     <div style="text-align:right;white-space:nowrap"><b>${U(e.tot)}</b><div class="sub">${platC(e.tot)}</div></div></div>
+    <div class="sub" style="margin:6px 0 4px">${e.txt}</div>
+    ${e.l.map(([t,v,falta])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px solid #0000000d"><span>${t}</span><span style="white-space:nowrap">${falta?'<i class="sub">falta el dato</i>':platC(v)}</span></div>`).join('')}
+    <div class="sub" style="text-align:right;margin-top:4px">acumulado: <b>${U(ac)}</b></div></div>`};
   const ventas=S.caballos.filter(c=>c.estado==='Vendido'&&c.bajaFecha&&c.bajaFecha>q.desde).map(c=>{const t=String(c.bajaPrecio||''),u=platNum(t);return {c,u:/US|U\$S|USD/i.test(t)||u<1e5?u:u/q.cot}}).filter(x=>x.u>0).sort((a,b)=>b.u-a.u);
   pantalla('Cuánto sale un caballo',`<div class="plx">
-   <div class="card hero" style="margin-top:6px"><div class="k">Criar uno hasta que juega</div><div class="big">${U(q.criar)}</div><div style="font-size:13px;color:#cfdccb">${platC(q.criar)} · madre, potrillo, doma y un año de hechura</div></div>
-   <div class="mh">Por etapa · cada caballo</div>
-   <div class="card" style="margin-top:4px;padding:4px 14px">
-    ${fila(e.pot.emo,'Potrillo',e.pot.n+' en la quinta · desvases '+platC(e.pot.herr)+'/mes',platC(e.pot.mes)+'/mes',U(e.pot.mes*12)+'/año')}
-    ${fila(e.mad.emo,'Madre',e.mad.n+' en la quinta'+(q.insU?' · inseminación U$S '+q.insU:' · <i>falta la inseminación</i>'),platC(e.mad.mes)+'/mes',U(e.mad.mes*12)+'/año')}
-    ${fila('🏇','Potro en doma','U$S '+q.domaU.toLocaleString('es-AR')+' la doma (con Piri)',U(q.doma),'una vez')}
-    ${fila(e.jug.emo,'Jugando','hechura y jugadores · herrero '+platC(e.jug.herr)+'/mes',platC(e.jug.mes)+'/mes',U(e.jug.mes*12)+'/año')}
-   </div>
-   <div class="mh">De dónde sale</div>
-   <div class="card" style="margin-top:4px;padding:10px 14px;font-size:14px;line-height:1.5">
-    Sueldos, campo (pasturas, siembras, rollos) y veterinaria de los últimos 12 meses: <b>${platC(q.comun)}</b>, entre los <b>${q.n}</b> caballos propios que están en la quinta → <b>${platC(q.base)}</b> por caballo por mes.<br>
-    Herrero: lo que se cargó en la app con precio, según la etapa.<br>
-    Criar uno: 1,4 años de madre por cada potrillo (no todas quedan preñadas), 3,5 años de potrillo, la doma y un año de hechura. Se pierde 1 de cada 5 antes de la doma.<br>
-    <span class="sub">No entra: parque, luz y Starlink, alquileres y ARBA (${platC(q.afuera)} en el año). Tampoco lo que pagan los pensionados.</span></div>
-   ${ventas.length?`<div class="mh">Las ventas del año contra lo que cuesta criar uno</div><div class="card" style="margin-top:4px;padding:4px 14px">${ventas.map(x=>{const d=x.u-q.criarU;return fila('🐴',esc(x.c.nombre),platDD(x.c.bajaFecha)+'/'+x.c.bajaFecha.slice(2,4),'U$S '+Math.round(x.u).toLocaleString('es-AR'),`<span style="color:${d>=0?'#2f7a34':'#b3392f'}">${d>=0?'+':'−'}${platU(Math.abs(d)).replace('U$S ','U$S ')}</span>`,`data-open="${x.c.id}" style="cursor:pointer"`)}).join('')}</div>`:''}
-   <p class="sub" style="margin-top:10px">Es una cuenta aproximada que se actualiza sola con lo que se carga en Plata. A cotización ${Math.round(q.cot).toLocaleString('es-AR')}.</p></div>`);
+   <div class="card hero" style="margin-top:6px"><div class="k">Un caballo, desde que se preña la madre hasta venderlo jugando (≈7 años)</div><div class="big">${U(q.total)}</div><div style="font-size:13px;color:#cfdccb">${platC(q.total)}${q.insU?'':' · sin la inseminación'}</div></div>
+   <div class="mh">Un caballo en la quinta, por mes</div>
+   <div class="card" style="margin-top:4px;padding:8px 14px">${PLATA_COMUN.map(r=>`<div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0"><span>${PLATA_COMUN_TXT[r]}</span><b>${platC(q.rub[r])}</b></div>`).join('')}
+    <div style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0 2px;border-top:1px solid #0000001a"><span>Total por caballo</span><b>${platC(q.base)} · ${U(q.base)}</b></div>
+    <div class="sub" style="margin-top:4px">Los gastos de los últimos 12 meses (${platC(q.comun)}) entre los ${q.n} caballos propios que están en la quinta. El herrero va aparte, en cada etapa.</div></div>
+   <div class="mh">Etapa por etapa</div>
+   ${q.E.map(etapa).join('')}
+   <div class="card" style="margin-top:8px;padding:10px 14px;font-size:13px"><b>No entra:</b> parque, luz y Starlink, alquileres y ARBA (${platC(q.afuera)} en el año), ni lo que pagan los pensionados. ${q.insU?'':'Falta el costo de la inseminación.'}</div>
+   ${ventas.length?`<div class="mh">Las ventas del año contra este costo</div><div class="card" style="margin-top:4px;padding:4px 14px">${ventas.map(x=>{const d=x.u-q.totalU;return `<div class="row" data-open="${x.c.id}" style="cursor:pointer"><div class="av">🐴</div><div class="grow"><b>${esc(x.c.nombre)}</b><div class="sub">${platDD(x.c.bajaFecha)}/${x.c.bajaFecha.slice(2,4)}</div></div><div style="text-align:right;white-space:nowrap"><b>U$S ${Math.round(x.u).toLocaleString('es-AR')}</b><div class="sub" style="color:${d>=0?'#2f7a34':'#b3392f'}">${d>=0?'deja +':'pierde −'}${platU(Math.abs(d)).replace('U$S ','U$S ')}</div></div></div>`}).join('')}</div>`:''}
+   <p class="sub" style="margin-top:10px">Cuenta aproximada: se actualiza sola con lo que se carga en Plata. A cotización ${Math.round(q.cot).toLocaleString('es-AR')}.</p></div>`);
   const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('plsheet')}
 EXTRA_ACTS.platCosto=()=>pantallaCosto();
-
