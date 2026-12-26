@@ -299,8 +299,8 @@ if(window.EXTRA_ACTS){
 /* ================= Cuánto sale un caballo (Tomás, 25/12/2026) =================
    Con los gastos de los últimos 12 meses: sueldos, campo (pasturas, siembras, rollos) y veterinaria los comparten
    todos los caballos propios que están en la quinta: se dividen por cabeza. El herrero va por etapa, con lo cargado en la app.
-   La vida de un caballo hasta venderlo jugando (≈7 años): la madre que lo gesta, potrillo hasta los 3, doma con Piri,
-   hechura y jugando. Doma: U$S 1.500 (cfg.domaUSD). Inseminación: cuando Tomás pase el número (cfg.inseminacion, en U$S). */
+   La vida de un caballo hasta venderlo jugando (≈7 años): la madre que lo gesta, potrillo hasta los 2, doma con Piri,
+   hechura y jugando. Doma: U$S 1.500 (cfg.domaUSD). Inseminación: U$S 700 (semen 500 + 150-250 al confirmar la preñez, a confirmar; cfg.inseminacion lo cambia). */
 const PLATA_COMUN=['Sueldos','Campo','Veterinaria'];
 const PLATA_COMUN_TXT={Sueldos:'👷 Sueldos',Campo:'🌾 Campo: pasturas, siembras y rollos',Veterinaria:'💉 Veterinaria'};
 function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platCotiz();
@@ -312,22 +312,22 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   const herr=S.eventos.filter(e=>!e.anulado&&+e.precio>0&&/Herrad|Desvas/i.test(e.tipo||'')&&e.fecha>desde&&e.fecha<=h);
   const herrMes=cats=>{const l=quinta.filter(c=>cats.includes(c.categoria)),ids=new Set(l.map(c=>c.id));return {n:l.length,v:herr.filter(e=>ids.has(e.caballoId)).reduce((s,e)=>s+(+e.precio),0)/12/Math.max(1,l.length)}};
   const hz={mad:herrMes(['Madres']),pot:herrMes(['Potrillos']),hec:herrMes(['Hechura','Descanso']),jug:herrMes(['Jugadores'])};
-  const domaU=+cfg.domaUSD||1500,insU=+cfg.inseminacion||0;
+  const domaU=+cfg.domaUSD||1500,insU=+cfg.inseminacion||700;
   // las etapas: meses que la quinta mantiene al caballo y lo propio de cada una
   const vivir=(m,h)=>[...PLATA_COMUN.map(r=>[PLATA_COMUN_TXT[r],rub[r]*m]),...(h?[[h[0],h[1]*m]]:[])];
   const E=[
     {k:'mad',emo:'🤰',t:'La madre',edad:'11 meses de preñez',txt:'Lo que cuesta la yegua por cada potrillo: la preñez y el tiempo que queda vacía (no todas quedan preñadas): 1,4 años.',m:16.8,
-     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v]),['🧪 Inseminación (Irenita Porrón)',insU*cot,!insU]]},
-    {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 3 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar.',m:36,l:vivir(36,['🔨 Desvases',hz.pot.v])},
+     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v]),['🧪 Porrón: semen U$S 500 + U$S 200 al confirmar (a confirmar)',insU*cot,!insU]]},
+    {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 2 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar (a los 2, 2 y medio).',m:24,l:vivir(24,['🔨 Desvases',hz.pot.v])},
     {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'',m:0,l:[]},
-    {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 3 a 4 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
-    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 4 a 5 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)])},
-    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 5 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:24,l:vivir(24,['🔨 Herrero',hz.jug.v])}];
+    {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 2 a 3 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
+    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 3 a 4 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)])},
+    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 4 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:36,l:vivir(36,['🔨 Herrero',hz.jug.v])}];
   const tot=e=>e.l.reduce((s,x)=>s+(x[1]||0),0);
   const per=E.find(e=>e.k==='per'),uno=tot(E[0])+tot(E[1]),u=v=>platU(v/cot);
   per.edad='de cada 5, llega 1 menos';
   per.txt='Este año murieron 2 de 10 potrillos: 1 de cada 5. Lo que se gastó en el que se muere no se pierde: lo pagan los 4 que siguen.';
-  per.l=[['Cada potrillo, hasta los 3 años (madre + potrillo)',uno],['Nacen 5: 5 × '+u(uno),uno*5],['Llegan 4: '+u(uno*5)+' ÷ 4',uno*1.25],['Lo que suma a cada uno: '+u(uno*1.25)+' − '+u(uno),uno*0.25]];
+  per.l=[['Cada potrillo, hasta los 2 años (madre + potrillo)',uno],['Nacen 5: 5 × '+u(uno),uno*5],['Llegan 4: '+u(uno*5)+' ÷ 4',uno*1.25],['Lo que suma a cada uno: '+u(uno*1.25)+' − '+u(uno),uno*0.25]];
   E.forEach(e=>e.tot=e.k==='per'?uno*0.25:tot(e));
   const total=E.reduce((s,e)=>s+e.tot,0);
   return {E,rub,base,comun,afuera,n,hz,domaU,insU,total,totalU:total/cot,cot,desde,
