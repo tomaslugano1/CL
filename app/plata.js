@@ -305,6 +305,12 @@ const PLATA_COMUN=['Sueldos','Campo','Veterinaria'];
 const PLATA_COMUN_TXT={Sueldos:'👷 Sueldos',Campo:'🌾 Campo: pasturas, siembras y rollos',Veterinaria:'💉 Veterinaria'};
 // Cuánto come cada uno contra un caballo adulto de ~450 kg (2 a 2,5 kg de pasto seco cada 100 kg de peso por día)
 const PLATA_COME={pie:0,destete:0.5,anio:0.7,potro:0.85,madre:1,cria:1.3,trabaja:1.2};
+// Trabajo de los chicos (sueldos) y veterinario, contra un jugador = 1 (propuesta del 26/12, a confirmar con Tomás)
+const PLATA_TRAB={pie:0.1,joven:0.2,madre:0.3,hechura:1.5,jugador:1};
+const PLATA_VET={pie:0.5,joven:0.5,madre:1.5,hechura:1,jugador:1};
+const PLATA_TRAB_TXT=[['🐣','Potrillo al pie','pie','el parto y alguna curación','vacunas, desparasitación'],['🐴','Destetado a 2 años','joven','destete, moverlos, primer desvase','vacunas, castración'],['🤰','Madre','madre','partos, ecos, inseminación, moverlas','ecos, partos, revisiones'],['🐎','Hechura','hechura','vareo diario, taqueo, prácticas','golpes y lesiones'],['🏑','Jugando','jugador','trabajo diario, menos que la hechura','golpes y lesiones']];
+function platEtapa(c){const m=platMeses(c.nac);if(m!=null&&m<6)return 'pie';if(c.categoria==='Potrillos'||(m!=null&&m<24))return 'joven';
+  if(c.categoria==='Hechura')return 'hechura';if(c.categoria==='Jugadores')return 'jugador';return 'madre'}
 const PLATA_COME_TXT=[['🐣','Potrillo al pie (0 a 6 meses)','pie','toma leche: va en la madre'],['🐴','Destetado (6 meses a 1 año)','destete','pesa 200 a 250 kg'],['🐎','De 1 a 2 años','anio','pesa 300 a 350 kg'],['🤰','Madre preñada o vacía','madre',''],['🍼','Madre con cría al pie','cria','dar leche la hace comer más'],['🏑','Hechura y jugando','trabaja','trabaja y gasta más']];
 function platMeses(nac){if(!nac)return null;const a=new Date(nac),b=new Date(hoy());return (b-a)/2629800000}
 function platCome(c,todos){const k=PLATA_COME,m=platMeses(c.nac),nom=String(c.nombre||'').toUpperCase();
@@ -323,7 +329,10 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   const comen=enQuinta.map(c=>[c,platCome(c,enQuinta)]),uds=comen.reduce((a,x)=>a+x[1],0)||1;
   const campo12=rub.Campo*12*n,campoUd=campo12/12/uds;   // por adulto, por mes
   const udsProp=comen.filter(x=>x[0].categoria!=='Pensionadas').reduce((a,x)=>a+x[1],0),udsPen=uds-udsProp;
-  const base=rub.Sueldos+rub.Veterinaria+campoUd,comun=(rub.Sueldos+rub.Veterinaria)*12*n+campo12;
+  const etq=quinta.map(platEtapa),suUds=etq.reduce((a,k)=>a+PLATA_TRAB[k],0)||1,veUds=etq.reduce((a,k)=>a+PLATA_VET[k],0)||1;
+  const suUd=rub.Sueldos*n/suUds,veUd=rub.Veterinaria*n/veUds;   // por jugador, por mes
+  const cuenta={};for(const k of etq)cuenta[k]=(cuenta[k]||0)+1;
+  const base=suUd+veUd+campoUd*PLATA_COME.trabaja,comun=(rub.Sueldos+rub.Veterinaria)*12*n+campo12;
   const afuera=platSum(g.filter(m=>['Parque','Servicios','Alquileres','Impuestos'].includes(platRubro(m))));
   const herr=S.eventos.filter(e=>!e.anulado&&+e.precio>0&&/Herrad|Desvas/i.test(e.tipo||'')&&e.fecha>desde&&e.fecha<=h);
   const herrMes=cats=>{const l=quinta.filter(c=>cats.includes(c.categoria)),ids=new Set(l.map(c=>c.id));return {n:l.length,v:herr.filter(e=>ids.has(e.caballoId)).reduce((s,e)=>s+(+e.precio),0)/12/Math.max(1,l.length)}};
@@ -331,15 +340,16 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   const domaU=+cfg.domaUSD||1500,insU=+cfg.inseminacion||700;
   // las etapas: meses que la quinta mantiene al caballo y lo propio de cada una
   // m = meses en la quinta; cu = meses × lo que come (contra un adulto)
-  const vivir=(m,h,cu,cuTxt)=>[['👷 Sueldos',rub.Sueldos*m],['🌾 Comida: pastura y rollo'+(cuTxt?' · '+cuTxt:''),campoUd*cu],['💉 Veterinaria',rub.Veterinaria*m],...(h?[[h[0],h[1]*m]]:[])];
+  const vivir=(m,h,cu,cuTxt,su,ve)=>[['👷 Sueldos (trabajo de los chicos)',suUd*su],['🌾 Comida: pastura y rollo'+(cuTxt?' · '+cuTxt:''),campoUd*cu],['💉 Veterinaria',veUd*ve],...(h?[[h[0],h[1]*m]]:[])];
+  const T=PLATA_TRAB,V=PLATA_VET;
   const E=[
     {k:'mad',emo:'🤰',t:'La madre',edad:'11 meses de preñez',txt:'Lo que cuesta la yegua por cada potrillo: la preñez y el tiempo que queda vacía (no todas quedan preñadas): 1,4 años.',m:16.8,
-     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v],6*PLATA_COME.cria+10.8*PLATA_COME.madre,'6 meses con cría al pie'),['🧪 Porrón: semen U$S 500 + U$S 200 al confirmar (a confirmar)',insU*cot,!insU]]},
-    {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 2 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar (a los 2, 2 y medio).',m:24,l:vivir(24,['🔨 Desvases',hz.pot.v],6*PLATA_COME.destete+12*PLATA_COME.anio,'al pie no cuenta, toma leche')},
+     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v],6*PLATA_COME.cria+10.8*PLATA_COME.madre,'6 meses con cría al pie',16.8*T.madre,16.8*V.madre),['🧪 Porrón: semen U$S 500 + U$S 200 al confirmar (a confirmar)',insU*cot,!insU]]},
+    {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 2 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar (a los 2, 2 y medio).',m:24,l:vivir(24,['🔨 Desvases',hz.pot.v],6*PLATA_COME.destete+12*PLATA_COME.anio,'al pie no cuenta, toma leche',6*T.pie+18*T.joven,6*V.pie+18*V.joven)},
     {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'',m:0,l:[]},
     {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 2 a 3 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
-    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 3 a 4 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)],12*PLATA_COME.trabaja)},
-    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 4 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:36,l:vivir(36,['🔨 Herrero',hz.jug.v],36*PLATA_COME.trabaja)}];
+    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 3 a 4 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)],12*PLATA_COME.trabaja,'',12*T.hechura,12*V.hechura)},
+    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 4 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:36,l:vivir(36,['🔨 Herrero',hz.jug.v],36*PLATA_COME.trabaja,'',36*T.jugador,36*V.jugador)}];
   const tot=e=>e.l.reduce((s,x)=>s+(x[1]||0),0);
   const per=E.find(e=>e.k==='per'),uno=tot(E[0])+tot(E[1]),u=v=>platU(v/cot);
   per.edad='de cada 5, llega 1 menos';
@@ -347,7 +357,7 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   per.l=[['Cada potrillo, hasta los 2 años (madre + potrillo)',uno],['Nacen 5: 5 × '+u(uno),uno*5],['Llegan 4: '+u(uno*5)+' ÷ 4',uno*1.25],['Lo que suma a cada uno: '+u(uno*1.25)+' − '+u(uno),uno*0.25]];
   E.forEach(e=>e.tot=e.k==='per'?uno*0.25:tot(e));
   const total=E.reduce((s,e)=>s+e.tot,0);
-  return {E,rub,base,comun,afuera,n,hz,campoUd,campo12,uds,udsProp,udsPen,nQuinta:enQuinta.length,domaU,insU,total,totalU:total/cot,cot,desde,
+  return {E,rub,base,suUd,veUd,cuenta,comun,afuera,n,hz,campoUd,campo12,uds,udsProp,udsPen,nQuinta:enQuinta.length,domaU,insU,total,totalU:total/cot,cot,desde,
     criarU:total/cot}}
 function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
   const etapa=e=>{ac+=e.tot;return `<div class="card" style="margin-top:8px;padding:12px 14px">
@@ -359,13 +369,19 @@ function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
   const ventas=S.caballos.filter(c=>c.estado==='Vendido'&&c.bajaFecha&&c.bajaFecha>q.desde).map(c=>{const t=String(c.bajaPrecio||''),u=platNum(t);return {c,u:/US|U\$S|USD/i.test(t)||u<1e5?u:u/q.cot}}).filter(x=>x.u>0).sort((a,b)=>b.u-a.u);
   pantalla('Cuánto sale un caballo',`<div class="plx">
    <div class="card hero" style="margin-top:6px"><div class="k">Un caballo, desde que se preña la madre hasta venderlo jugando (≈7 años)</div><div class="big">${U(q.total)}</div><div style="font-size:13px;color:#cfdccb">${platC(q.total)}${q.insU?'':' · sin la inseminación'}</div></div>
-   <div class="mh">Un caballo adulto en la quinta, por mes</div>
+   <div class="mh">Cada uno, por mes</div>
    <div class="card" style="margin-top:4px;padding:8px 14px">
-    <div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0"><span>👷 Sueldos</span><b>${platC(q.rub.Sueldos)}</b></div>
-    <div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0"><span>🌾 Comida: pastura y rollo</span><b>${platC(q.campoUd)}</b></div>
-    <div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0"><span>💉 Veterinaria</span><b>${platC(q.rub.Veterinaria)}</b></div>
-    <div style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0 2px;border-top:1px solid #0000001a"><span>Total</span><b>${platC(q.base)} · ${U(q.base)}</b></div>
-    <div class="sub" style="margin-top:6px"><b>Sueldos y veterinaria</b> (últimos 12 meses) se dividen por igual entre los ${q.n} caballos propios que están en la quinta. El herrero va aparte, en cada etapa.</div></div>
+    <div style="display:grid;grid-template-columns:1fr auto auto auto auto;gap:4px 10px;font-size:13px;align-items:center">
+     <span class="sub"></span><span class="sub">👷</span><span class="sub">🌾</span><span class="sub">💉</span><b class="sub">Total</b>
+     ${[['🐣 Potrillo',PLATA_TRAB.joven,PLATA_COME.anio,PLATA_VET.joven],['🤰 Madre',PLATA_TRAB.madre,PLATA_COME.madre,PLATA_VET.madre],['🐎 Hechura',PLATA_TRAB.hechura,PLATA_COME.trabaja,PLATA_VET.hechura],['🏑 Jugando',PLATA_TRAB.jugador,PLATA_COME.trabaja,PLATA_VET.jugador]].map(([t,a,b,c])=>{const x=[q.suUd*a,q.campoUd*b,q.veUd*c];return `<span>${t}</span>${x.map(v=>`<span style="text-align:right">${platC(v).replace('$ ','')}</span>`).join('')}<b style="text-align:right">${platC(x[0]+x[1]+x[2])}</b>`}).join('')}
+    </div>
+    <div class="sub" style="margin-top:6px">👷 sueldos · 🌾 comida · 💉 veterinaria. Potrillo de 1 a 2 años. El herrero va aparte, en cada etapa.</div></div>
+   <div class="mh">El trabajo de los chicos y el veterinario</div>
+   <div class="card" style="margin-top:4px;padding:8px 14px">
+    <div class="sub" style="margin-bottom:6px">No todos dan el mismo trabajo: un potrillo casi no lleva, la hechura es lo que más. Los sueldos (${platC(q.rub.Sueldos*12*q.n)} en 12 meses) y el veterinario (${platC(q.rub.Veterinaria*12*q.n)}) se reparten entre los ${q.n} nuestros que están en la quinta con estos pesos, contra un jugador = 1:</div>
+    <div style="display:grid;grid-template-columns:1fr auto auto;gap:2px 12px;font-size:13px"><span></span><span class="sub">👷 trabajo</span><span class="sub">💉 vet.</span>
+    ${PLATA_TRAB_TXT.map(([emo,t,k,tr,ve])=>`<span style="border-top:1px solid #0000000d;padding-top:3px">${emo} ${t}<div class="sub" style="font-size:11px">${tr} · ${ve}</div></span><b style="text-align:right;border-top:1px solid #0000000d;padding-top:3px">${String(PLATA_TRAB[k]).replace('.',',')}</b><b style="text-align:right;border-top:1px solid #0000000d;padding-top:3px">${String(PLATA_VET[k]).replace('.',',')}</b>`).join('')}</div>
+    <div class="sub" style="margin-top:6px">Hoy hay ${Object.entries(q.cuenta).map(([k,v])=>v+' '+({pie:'al pie',joven:'potrillos destetados',madre:'madres',hechura:'en hechura',jugador:'jugando'})[k]).join(', ')}. Un jugador lleva ${platC(q.suUd)} de sueldos y ${platC(q.veUd)} de veterinario por mes. Todavía cuenta todo el sueldo de Juan y Gonzalo para los caballos (falta sacar la parte del parque y la casa).</div></div>
    <div class="mh">La comida: cuánto come cada uno</div>
    <div class="card" style="margin-top:4px;padding:8px 14px">
     <div class="sub" style="margin-bottom:6px">La dieta es pastura (tipo alfalfa, más húmeda) y algo de fibra seca de rollo. Todo lo del rubro Campo de los últimos 12 meses (siembras, verdeos, fertilización, insumos, rollos y desmalezada: ${platC(q.campo12)}) se reparte según lo que come cada uno, contra un caballo adulto:</div>
