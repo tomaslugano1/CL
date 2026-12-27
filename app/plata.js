@@ -24,7 +24,8 @@ const PLATA_FIJOS=['Sueldos','Parque','Servicios','Alquileres','Impuestos'];
   db.collection('plata').onSnapshot(s=>{S.plata=s.docs.map(d=>({id:d.id,...d.data()}));schedule();if(document.querySelector('#modal .plx'))pantallaPlata()},e=>console.error(e));schedule()})();
 
 const platCfg=()=>S.plata.find(x=>x.id==='cfg')||{};
-const platCotiz=()=>+platCfg().cotiz||1525;
+const PLATA_COTIZ_REF=1655,PLATA_COTIZ_TXT='dólar oficial Banco Nación (venta) del 26/12/2026';   // Tomás 27/12: el del día
+const platCotiz=()=>+platCfg().cotiz||PLATA_COTIZ_REF;
 const platMovs=()=>S.plata.filter(x=>x.tipo==='gasto'||x.tipo==='ingreso');
 const platPesos=m=>m.moneda==='U$S'?(+m.monto||0)*(+m.cotiz||platCotiz()):(+m.monto||0);
 const platNum=v=>{let s=String(v??'').trim().replace(/[^\d.,-]/g,'');if(!s)return NaN;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/\.\d{3}(\.|$)/.test(s))s=s.replace(/\./g,'');return +s};
@@ -402,6 +403,6 @@ function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
    ${q.E.map(etapa).join('')}
    <div class="card" style="margin-top:8px;padding:10px 14px;font-size:13px"><b>No entra:</b> parque, luz y Starlink, alquileres y ARBA (${platC(q.afuera)} en el año), ni lo que pagan los pensionados. ${q.insU?'':'Falta el costo de la inseminación.'}</div>
    ${ventas.length?`<div class="mh">Las ventas del año contra este costo</div><div class="card" style="margin-top:4px;padding:4px 14px">${ventas.map(x=>{const d=x.u-q.totalU;return `<div class="row" data-open="${x.c.id}" style="cursor:pointer"><div class="av">🐴</div><div class="grow"><b>${esc(x.c.nombre)}</b><div class="sub">${platDD(x.c.bajaFecha)}/${x.c.bajaFecha.slice(2,4)}</div></div><div style="text-align:right;white-space:nowrap"><b>U$S ${Math.round(x.u).toLocaleString('es-AR')}</b><div class="sub" style="color:${d>=0?'#2f7a34':'#b3392f'}">${d>=0?'deja +':'pierde −'}${platU(Math.abs(d)).replace('U$S ','U$S ')}</div></div></div>`}).join('')}</div>`:''}
-   <p class="sub" style="margin-top:10px">Cuenta aproximada: se actualiza sola con lo que se carga en Plata. A cotización ${Math.round(q.cot).toLocaleString('es-AR')}.</p></div>`);
+   <p class="sub" style="margin-top:10px">Es para tener una idea: no todas las crías vienen de inseminación ni todas hacen el mismo camino. Se actualiza sola con lo que se carga en Plata. Dólar a $ ${Math.round(q.cot).toLocaleString('es-AR')} (${PLATA_COTIZ_TXT}).</p></div>`);
   const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('plsheet')}
 EXTRA_ACTS.platCosto=()=>pantallaCosto();
