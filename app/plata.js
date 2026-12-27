@@ -310,6 +310,8 @@ const PLATA_COME={pie:0,destete:0.5,anio:0.7,potro:0.85,madre:1,cria:1.3,trabaja
 const PLATA_GRUPOS=[['pot','🐣','Potrillos'],['mad','🤰','Madres'],['hec','🐎','Hechura'],['jug','🏑','Jugando']];
 const PLATA_PCT={sueldos:{pot:7,mad:8,hec:45,jug:40},medic:{pot:15,mad:25,hec:25,jug:35},vet:{pot:15,mad:25,hec:25,jug:35}};
 const PLATA_PCT_TXT={sueldos:['👷','Sueldos de los chicos'],medic:['💊','Medicamentos'],vet:['🩺','Veterinario: honorarios y viáticos']};
+const platCap=t=>String(t||'').toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
+const PLATA_DOBLES=['BLUSERA','PSICODELICA','PARANOICA'];   // Tomás 27/12: son hechura que pasaron a madres
 const platGrupo=c=>({pie:'pot',joven:'pot',madre:'mad',hechura:'hec',jugador:'jug'})[platEtapa(c)];
 function platEtapa(c){const m=platMeses(c.nac);if(m!=null&&m<6)return 'pie';if(c.categoria==='Potrillos'||(m!=null&&m<24))return 'joven';
   if(c.categoria==='Hechura')return 'hechura';if(c.categoria==='Jugadores')return 'jugador';return 'madre'}
@@ -332,6 +334,8 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   const campo12=rub.Campo*12*n,campoUd=campo12/12/uds;   // por adulto, por mes
   const udsProp=comen.filter(x=>x[0].categoria!=='Pensionadas').reduce((a,x)=>a+x[1],0),udsPen=uds-udsProp;
   const cuenta={};for(const c of quinta){const k=platGrupo(c);cuenta[k]=(cuenta[k]||0)+1}
+  // las madres que en realidad son hechura (se preñaron en la doma y vuelven): cuentan en los dos grupos
+  const dobles=quinta.filter(c=>c.categoria==='Madres'&&PLATA_DOBLES.includes(String(c.nombre||'').toUpperCase()));cuenta.hec=(cuenta.hec||0)+dobles.length;
   const vetG=g.filter(m=>platRubro(m)==='Veterinaria'),honor=platSum(vetG.filter(m=>/veterinario|honorar|vi[aá]tic/i.test(m.detalle||'')&&!/producto|medicament|insumo/i.test(m.detalle||''))),medic=platSum(vetG)-honor;
   const tot12={sueldos:rub.Sueldos*12*n,medic,vet:honor};
   // por caballo, por mes, en cada grupo y rubro
@@ -361,7 +365,7 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   per.l=[['Cada potrillo, hasta los 2 años (madre + potrillo)',uno],['Nacen 5: 5 × '+u(uno),uno*5],['Llegan 4: '+u(uno*5)+' ÷ 4',uno*1.25],['Lo que suma a cada uno: '+u(uno*1.25)+' − '+u(uno),uno*0.25]];
   E.forEach(e=>e.tot=e.k==='per'?uno*0.25:tot(e));
   const total=E.reduce((s,e)=>s+e.tot,0);
-  return {E,rub,base,suUd,veUd,cuenta,xg,tot12,comun,afuera,n,hz,campoUd,campo12,uds,udsProp,udsPen,nQuinta:enQuinta.length,domaU,insU,total,totalU:total/cot,cot,desde,
+  return {E,rub,base,suUd,veUd,cuenta,xg,tot12,dobles,comun,afuera,n,hz,campoUd,campo12,uds,udsProp,udsPen,nQuinta:enQuinta.length,domaU,insU,total,totalU:total/cot,cot,desde,
     criarU:total/cot}}
 function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
   const etapa=e=>{ac+=e.tot;return `<div class="card" style="margin-top:8px;padding:12px 14px">
@@ -385,10 +389,10 @@ function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
     <div class="sub" style="margin-bottom:6px">El total de los últimos 12 meses se reparte por porcentaje entre los grupos. Lo de cada grupo se divide entre los caballos que tiene hoy. El trabajo fuerte de los chicos está en la hechura y los jugadores (vareo, taqueo, prácticas, lavado); potrillos y madres juntos no llevan más de 15-20%.</div>
     <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:3px 12px;font-size:13px;align-items:center">
      <span></span>${Object.keys(PLATA_PCT).map(r=>`<span class="sub" style="text-align:right">${PLATA_PCT_TXT[r][0]}</span>`).join('')}
-     ${PLATA_GRUPOS.map(([k,emo,t])=>`<span style="border-top:1px solid #0000000d;padding-top:3px">${emo} ${t} <span class="sub">· ${q.cuenta[k]||0}</span></span>${Object.keys(PLATA_PCT).map(r=>`<b style="text-align:right;border-top:1px solid #0000000d;padding-top:3px">${PLATA_PCT[r][k]}%</b>`).join('')}`).join('')}
+     ${PLATA_GRUPOS.map(([k,emo,t])=>`<span style="border-top:1px solid #0000000d;padding-top:3px">${emo} ${t} <span class="sub">· ${q.cuenta[k]||0}${k==='hec'&&q.dobles.length?' ('+(q.cuenta[k]-q.dobles.length)+' + '+q.dobles.length+' madres)':''}</span></span>${Object.keys(PLATA_PCT).map(r=>`<b style="text-align:right;border-top:1px solid #0000000d;padding-top:3px">${PLATA_PCT[r][k]}%</b>`).join('')}`).join('')}
      <span style="border-top:1px solid #0000001a;padding-top:3px" class="sub">En 12 meses</span>${Object.keys(PLATA_PCT).map(r=>`<span class="sub" style="text-align:right;border-top:1px solid #0000001a;padding-top:3px">${platC(q.tot12[r])}</span>`).join('')}
     </div>
-    <div class="sub" style="margin-top:6px">${Object.keys(PLATA_PCT).map(r=>PLATA_PCT_TXT[r][0]+' '+PLATA_PCT_TXT[r][1]).join(' · ')}. Potrillos incluye los que están al pie. Todavía cuenta todo el sueldo de Juan y Gonzalo para los caballos (falta sacar la parte del parque y la casa).</div></div>
+    <div class="sub" style="margin-top:6px">${Object.keys(PLATA_PCT).map(r=>PLATA_PCT_TXT[r][0]+' '+PLATA_PCT_TXT[r][1]).join(' · ')}. Potrillos incluye los que están al pie. ${q.dobles.length?'Hechura cuenta también a '+q.dobles.map(c=>platCap(c.nombre)).join(', ')+': se preñaron en la doma y pasaron a madres, pero son hechura (cuentan en los dos grupos). ':''}Todo el sueldo de los chicos va a los caballos: del parque se ocupan los parqueros. Los de Pistone comen del mismo campo pero no llevan este trabajo.</div></div>
    <div class="mh">La comida: cuánto come cada uno</div>
    <div class="card" style="margin-top:4px;padding:8px 14px">
     <div class="sub" style="margin-bottom:6px">La dieta es pastura (tipo alfalfa, más húmeda) y algo de fibra seca de rollo. Todo lo del rubro Campo de los últimos 12 meses (siembras, verdeos, fertilización, insumos, rollos y desmalezada: ${platC(q.campo12)}) se reparte según lo que come cada uno, contra un caballo adulto:</div>
