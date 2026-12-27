@@ -352,8 +352,8 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
     {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 2 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar (a los 2, 2 y medio).',m:24,l:vivir(24,['🔨 Desvases',hz.pot.v],6*PLATA_COME.destete+12*PLATA_COME.anio,'al pie no cuenta, toma leche','pot')},
     {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'',m:0,l:[]},
     {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 2 a 3 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
-    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 3 a 4 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:12,l:vivir(12,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)],12*PLATA_COME.trabaja,'','hec')},
-    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 4 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:36,l:vivir(36,['🔨 Herrero',hz.jug.v],36*PLATA_COME.trabaja,'','jug')}];
+    {k:'hec',emo:'🐴',t:'Hechura',edad:'de 3 a casi 5 años',txt:'Vuelve a la quinta: trabajo, taqueo y las primeras prácticas.',m:24,l:vivir(24,['🔨 Herrero',Math.max(hz.hec.v,hz.jug.v)],24*PLATA_COME.trabaja,'','hec')},
+    {k:'jug',emo:'🏑',t:'Jugando',edad:'de 5 a 7 años',txt:'Jugando al polo bien, ya se puede vender.',m:24,l:vivir(24,['🔨 Herrero',hz.jug.v],24*PLATA_COME.trabaja,'','jug')}];
   const tot=e=>e.l.reduce((s,x)=>s+(x[1]||0),0);
   const per=E.find(e=>e.k==='per'),uno=tot(E[0])+tot(E[1]),u=v=>platU(v/cot);
   per.edad='de cada 5, llega 1 menos';
