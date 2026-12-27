@@ -25,6 +25,9 @@ const PLATA_FIJOS=['Sueldos','Parque','Servicios','Alquileres','Impuestos'];
 
 const platCfg=()=>S.plata.find(x=>x.id==='cfg')||{};
 const PLATA_COTIZ_REF=1655,PLATA_COTIZ_TXT='dólar oficial Banco Nación (venta) del 26/12/2026';   // Tomás 27/12: el del día
+// Dólar oficial BNA venta, aproximado por mes (cierre; ene-abr y ago/oct estimados con la compra + $50). Para pasar cada gasto al dólar de su mes.
+const PLATA_DOLAR_MES={'2025-12':1465,'2026-01':1465,'2026-02':1420,'2026-03':1405,'2026-04':1415,'2026-05':1430,'2026-06':1500,'2026-07':1510,'2026-08':1530,'2026-09':1540,'2026-10':1560,'2026-11':1630,'2026-12':1655};
+const platDolarMes=f=>PLATA_DOLAR_MES[String(f||'').slice(0,7)]||platCotiz();
 const platCotiz=()=>+platCfg().cotiz||PLATA_COTIZ_REF;
 const platMovs=()=>S.plata.filter(x=>x.tipo==='gasto'||x.tipo==='ingreso');
 const platPesos=m=>m.moneda==='U$S'?(+m.monto||0)*(+m.cotiz||platCotiz()):(+m.monto||0);
@@ -325,7 +328,15 @@ function platCome(c,todos){const k=PLATA_COME,m=platMeses(c.nac),nom=String(c.no
   if(c.categoria==='Madres'||conCria||(c.categoria==='Pensionadas'&&!/PENSIONADO/.test(nom)))return conCria?k.cria:k.madre;
   return k.trabaja}
 function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platCotiz();
-  const g=platMovs().filter(m=>m.tipo==='gasto'&&m.fecha>desde&&m.fecha<=h);
+  // cada gasto en pesos se pasa a dólares del mes en que se pagó, y de ahí a pesos de hoy
+  const aHoy=m=>m.moneda==='U$S'?(+m.monto||0)*cot:(+m.monto||0)/platDolarMes(m.fecha)*cot;
+  const todos=platMovs().filter(m=>m.tipo==='gasto'&&m.fecha<=h).map(m=>({...m,moneda:'$',monto:aHoy(m)}));
+  // las siembras de pastura (PPI, alfalfa, verdeos) duran 2-3 años: se reparten en 3 años
+  const esSiembra=m=>platRubro(m)==='Campo'&&/siembra|ppi|pastura|alfalfa|verdeo/i.test(m.detalle||'');
+  const siembra3=platSum(todos.filter(m=>esSiembra(m)&&m.fecha>platMas(h,-365*3)))/3,siembra12=platSum(todos.filter(m=>esSiembra(m)&&m.fecha>desde));
+  const g=todos.filter(m=>m.fecha>desde&&!esSiembra(m)).concat(siembra3?[{tipo:'gasto',rubro:'Campo',detalle:'Siembras (un tercio)',moneda:'$',monto:siembra3,fecha:h}]:[]);
+  // inseminación: la parte de las madres de la última temporada que se inseminó (la monta natural no paga)
+  const temp=+h.slice(0,4),sv=(S.servicios||[]).filter(x=>+x.temporada===temp),insPart=sv.length?sv.filter(x=>x.tipo!=='Monta natural').length/sv.length:1;
   const quinta=activos().filter(c=>c.categoria!=='Pensionadas'&&c.categoria!=='Doma'),n=Math.max(1,quinta.length);
   const rub={};for(const r of PLATA_COMUN)rub[r]=platSum(g.filter(m=>platRubro(m)===r))/12/n;   // por caballo, por mes
   // Campo (la comida: pastura tipo alfalfa + algo de rollo) se reparte según cuánto come cada uno, contra un adulto = 1.
@@ -353,7 +364,7 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   const vivir=(m,h,cu,cuTxt,gr)=>[['👷 Sueldos de los chicos ('+PLATA_PCT.sueldos[gr]+'% entre '+(cuenta[gr]||0)+')',xg[gr].sueldos*m],['🌾 Comida: pastura y rollo'+(cuTxt?' · '+cuTxt:''),campoUd*cu],['💊 Medicamentos',xg[gr].medic*m],['🩺 Veterinario',xg[gr].vet*m],...(h?[[h[0],h[1]*m]]:[])];
   const E=[
     {k:'mad',emo:'🤰',t:'La madre',edad:'11 meses de preñez',txt:'Lo que cuesta la yegua por cada potrillo: la preñez y el tiempo que queda vacía (no todas quedan preñadas): 1,4 años.',m:16.8,
-     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v],6*PLATA_COME.cria+10.8*PLATA_COME.madre,'6 meses con cría al pie','mad'),['🧪 Porrón: semen U$S 500 + U$S 200 al confirmar (a confirmar)',insU*cot,!insU]]},
+     l:[...vivir(16.8,['🔨 Desvases',hz.mad.v],6*PLATA_COME.cria+10.8*PLATA_COME.madre,'6 meses con cría al pie','mad'),['🧪 Porrón: semen U$S 500 + U$S 200 al confirmar · se insemina '+Math.round(insPart*100)+'%'+(sv.length?' ('+sv.filter(x=>x.tipo!=='Monta natural').length+' de '+sv.length+')':''),insU*cot*insPart,!insU]]},
     {k:'pot',emo:'🐣',t:'Potrillo',edad:'de 0 a 2 años',txt:'Al pie de la madre hasta el destete y después en el campo, hasta que se va a domar (a los 2, 2 y medio).',m:24,l:vivir(24,['🔨 Desvases',hz.pot.v],6*PLATA_COME.destete+12*PLATA_COME.anio,'al pie no cuenta, toma leche','pot')},
     {k:'per',emo:'🕊️',t:'Los que no llegan',edad:'',txt:'',m:0,l:[]},
     {k:'dom',emo:'🏇',t:'Potro en doma',edad:'de 2 a 3 años',txt:'Con Piri en 9 de Julio: la quinta paga la doma.',m:0,l:[['🏇 Doma',domaU*cot]]},
@@ -366,7 +377,7 @@ function platCosto(){const h=hoy(),desde=platMas(h,-365),cfg=platCfg(),cot=platC
   per.l=[['Cada potrillo, hasta los 2 años (madre + potrillo)',uno],['Nacen 5: 5 × '+u(uno),uno*5],['Llegan 4: '+u(uno*5)+' ÷ 4',uno*1.25],['Lo que suma a cada uno: '+u(uno*1.25)+' − '+u(uno),uno*0.25]];
   E.forEach(e=>e.tot=e.k==='per'?uno*0.25:tot(e));
   const total=E.reduce((s,e)=>s+e.tot,0);
-  return {E,rub,base,suUd,veUd,cuenta,xg,tot12,dobles,comun,afuera,n,hz,campoUd,campo12,uds,udsProp,udsPen,nQuinta:enQuinta.length,domaU,insU,total,totalU:total/cot,cot,desde,
+  return {E,rub,base,suUd,veUd,cuenta,xg,tot12,dobles,siembra3,siembra12,insPart,comun,afuera,n,hz,campoUd,campo12,uds,udsProp,udsPen,nQuinta:enQuinta.length,domaU,insU,total,totalU:total/cot,cot,desde,
     criarU:total/cot}}
 function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
   const etapa=e=>{ac+=e.tot;return `<div class="card" style="margin-top:8px;padding:12px 14px">
@@ -396,13 +407,13 @@ function pantallaCosto(){const q=platCosto(),U=v=>platU(v/q.cot);let ac=0;
     <div class="sub" style="margin-top:6px">${Object.keys(PLATA_PCT).map(r=>PLATA_PCT_TXT[r][0]+' '+PLATA_PCT_TXT[r][1]).join(' · ')}. Potrillos incluye los que están al pie. ${q.dobles.length?'Hechura cuenta también a '+q.dobles.map(c=>platCap(c.nombre)).join(', ')+': se preñaron en la doma y pasaron a madres, pero son hechura (cuentan en los dos grupos). ':''}Todo el sueldo de los chicos va a los caballos: del parque se ocupan los parqueros. Los de Pistone comen del mismo campo pero no llevan este trabajo.</div></div>
    <div class="mh">La comida: cuánto come cada uno</div>
    <div class="card" style="margin-top:4px;padding:8px 14px">
-    <div class="sub" style="margin-bottom:6px">La dieta es pastura (tipo alfalfa, más húmeda) y algo de fibra seca de rollo. Todo lo del rubro Campo de los últimos 12 meses (siembras, verdeos, fertilización, insumos, rollos y desmalezada: ${platC(q.campo12)}) se reparte según lo que come cada uno, contra un caballo adulto:</div>
+    <div class="sub" style="margin-bottom:6px">La dieta es pastura (tipo alfalfa, más húmeda) y algo de fibra seca de rollo. Todo lo del rubro Campo (fertilización, insumos, rollos y desmalezada de los últimos 12 meses, más un tercio de las siembras de pastura de los últimos 3 años, porque una pastura dura 2 o 3 años: ${platC(q.campo12)}) se reparte según lo que come cada uno, contra un caballo adulto:</div>
     ${PLATA_COME_TXT.map(([emo,t,k,por])=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:4px 0;border-top:1px solid #0000000d"><span>${emo} ${t}${por?`<span class="sub"> · ${por}</span>`:''}</span><b style="white-space:nowrap">${PLATA_COME[k]?(PLATA_COME[k]===1?'1 adulto':String(PLATA_COME[k]).replace('.',',')):'—'}</b></div>`).join('')}
     <div class="sub" style="margin-top:6px">Hoy comen en la quinta ${q.nQuinta} caballos, como ${String(Math.round(q.uds)).replace('.',',')} adultos: ${Math.round(q.udsProp)} de los nuestros y ${Math.round(q.uds)-Math.round(q.udsProp)} de los pensionados de Pistone. ${platC(q.campo12)} ÷ 12 meses ÷ ${Math.round(q.uds)} = <b>${platC(q.campoUd)}</b> por adulto por mes. Un caballo come 2 a 2,5 kg de pasto seco por cada 100 kg de peso por día.</div></div>
    <div class="mh">Etapa por etapa</div>
    ${q.E.map(etapa).join('')}
    <div class="card" style="margin-top:8px;padding:10px 14px;font-size:13px"><b>No entra:</b> parque, luz y Starlink, alquileres y ARBA (${platC(q.afuera)} en el año), ni lo que pagan los pensionados. ${q.insU?'':'Falta el costo de la inseminación.'}</div>
    ${ventas.length?`<div class="mh">Las ventas del año contra este costo</div><div class="card" style="margin-top:4px;padding:4px 14px">${ventas.map(x=>{const d=x.u-q.totalU;return `<div class="row" data-open="${x.c.id}" style="cursor:pointer"><div class="av">🐴</div><div class="grow"><b>${esc(x.c.nombre)}</b><div class="sub">${platDD(x.c.bajaFecha)}/${x.c.bajaFecha.slice(2,4)}</div></div><div style="text-align:right;white-space:nowrap"><b>U$S ${Math.round(x.u).toLocaleString('es-AR')}</b><div class="sub" style="color:${d>=0?'#2f7a34':'#b3392f'}">${d>=0?'deja +':'pierde −'}${platU(Math.abs(d)).replace('U$S ','U$S ')}</div></div></div>`}).join('')}</div>`:''}
-   <p class="sub" style="margin-top:10px">Es para tener una idea: no todas las crías vienen de inseminación ni todas hacen el mismo camino. Se actualiza sola con lo que se carga en Plata. Dólar a $ ${Math.round(q.cot).toLocaleString('es-AR')} (${PLATA_COTIZ_TXT}).</p></div>`);
+   <p class="sub" style="margin-top:10px">Es para tener una idea: no todas las crías vienen de inseminación ni todas hacen el mismo camino. Se actualiza sola con lo que se carga en Plata. Cada gasto en pesos se pasa al dólar del mes en que se pagó; los totales en pesos están a dólar de hoy, $ ${Math.round(q.cot).toLocaleString('es-AR')} (${PLATA_COTIZ_TXT}).</p></div>`);
   const sh=document.querySelector('#modal .sheet');if(sh)sh.classList.add('plsheet')}
 EXTRA_ACTS.platCosto=()=>pantallaCosto();
