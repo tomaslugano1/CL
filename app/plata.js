@@ -51,8 +51,8 @@ const platQuien=m=>(m.cuenta||'').replace(/^Alejo /,'').replace(/^Felipe /,'');
 // lo que se va a cobrar de pastoreo (Pistone…): cuenta como ingreso a cobrar el día que cierra el período (Tomás, 25/12).
 // Al marcarlo "Cobrado", la app crea el ingreso de verdad y este deja de aparecer.
 function platEsperados(){const out=[];if(typeof pastDuenos!=='function'||typeof pastTar!=='function'||!pastTar())return out;
-  for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);if(!(q.total>0))continue;
-    out.push({id:'past-'+d,virt:1,tipo:'ingreso',fecha:q.fin,rubro:'Pastoreo',detalle:'Pastoreo '+d.split(' ').pop()+' hasta el '+platDD(q.fin),moneda:pastMon()==='U$S'?'U$S':'$',monto:Math.round(q.total*100)/100,estado:'pendiente',cuenta:d})}catch(e){}}
+  for(const [d] of pastDuenos())try{for(const q of pastSinCobrar(d)){
+    out.push({id:'past-'+d+'-'+q.mes,virt:1,tipo:'ingreso',fecha:q.fin,rubro:'Pastoreo',detalle:'Pastoreo '+d.split(' ').pop()+' hasta el '+platDD(q.fin),moneda:pastMon()==='U$S'?'U$S':'$',monto:Math.round(q.total*100)/100,estado:'pendiente',cuenta:d,mes:q.mes})}}catch(e){}
   return out}
 const platTodos=()=>platMovs().concat(platEsperados());
 function platMes(ym){const l=platTodos().filter(m=>String(m.fecha).slice(0,7)===ym);
@@ -100,8 +100,8 @@ function platViene(dias=30){const h=hoy(),hasta=platMas(h,dias),filas=[];
   // el herrero: lo hecho desde el último pago
   const her=platHerrero();if(her.debe>0)filas.push({ev:her.ev,l:her.ult?[her.ult]:[],nota:'Lo que hizo el herrero desde el último pago ('+(her.ult?platDD(her.ult.fecha):'—')+').',f:h,emo:'🔨',t:'Martín (herrero)',sub:her.que,ing:false,txt:'− '+platC(her.debe),pesos:her.debe});
   // el pastoreo de cada pensionado, a fin de mes
-  if(typeof pastDuenos==='function'&&typeof pastTar==='function'&&pastTar())for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);if(!(q.total>0)||q.fin>hasta)continue;
-    filas.push({dueno:d,f:q.fin,emo:'🌾',t:'Pastoreo '+d.split(' ').pop(),sub:platDia(q.fin)+' · '+q.caballos+' caballos'+(q.crias?' + '+q.crias+' crías':''),ing:true,txt:'+ '+platU(q.total),pesos:q.total*platCotiz(),usd:q.total,cuenta:d})}catch(e){}}
+  if(typeof pastDuenos==='function'&&typeof pastTar==='function'&&pastTar())for(const [d] of pastDuenos())try{for(const q of pastSinCobrar(d)){if(q.fin>hasta)continue;
+    filas.push({dueno:d,mes:q.mes,f:q.fin,emo:'🌾',t:'Pastoreo '+d.split(' ').pop()+' · '+platMesL(q.fin),sub:(q.fin<hoy()?'falta cobrar · ':'')+platDia(q.fin)+' · '+q.caballos+' caballos'+(q.crias?' + '+q.crias+' crías':''),ing:true,txt:'+ '+platU(q.total),pesos:q.total*platCotiz(),usd:q.total,cuenta:d})}}catch(e){}
   // lo del mes que viene que todavía no está cargado: los fijos, estimados
   const prox=platMas(h.slice(0,8)+'01',40).slice(0,7),f5=prox+'-05';
   if(f5<=hasta){const fj=platFijos(),hay=platMovs().filter(m=>m.fecha.slice(0,7)===prox&&m.tipo==='gasto');
@@ -218,7 +218,7 @@ function platVieneHtml(){const fj=platFijos(),v=platViene(30),sem=platSemana();
   return `<div class="card" style="margin-top:14px"><div class="k">Cada mes se van fijos</div><div class="big">${platC(fj.tot)}</div>
    <div class="pb" style="height:14px;display:flex">${fj.grupos.map(g=>`<i style="width:${(g.tot/(fj.tot||1)*100).toFixed(1)}%;background:${g.c};border-radius:0"></i>`).join('')}</div>
    <div class="lg" style="margin-top:8px">${fj.grupos.map(g=>`<span ${pd(g.e+' '+g.t+' · por mes',g.l,{nota:'El último importe de cada uno.'})}>${g.e} ${g.t} ${platCs(g.tot)} ›</span>`).join('')}</div></div>
-   <div class="card"><div class="k">Próximos 30 días</div>${v.length?v.map(x=>`<div class="row" ${x.dueno?`data-act="pastoreo" data-dueno="${esc(x.dueno)}" style="cursor:pointer"`:pd(x.t,x.l,{ev:x.ev,nota:x.nota,est:x.est})}><div class="av" ${x.ing?'style="background:var(--v2)"':''}>${x.emo}</div><div class="grow"><b>${esc(x.t)}</b><div class="sub">${esc(x.sub||'')}</div></div><b class="${x.ing?'v':'r'}" style="white-space:nowrap">${x.txt}</b></div>`).join(''):'<div class="sub" style="margin-top:6px">No hay nada cargado para los próximos 30 días.</div>'}</div>
+   <div class="card"><div class="k">Próximos 30 días</div>${v.length?v.map(x=>`<div class="row" ${x.dueno?`data-act="pastoreo" data-dueno="${esc(x.dueno)}" data-mes="${x.mes||''}" style="cursor:pointer"`:pd(x.t,x.l,{ev:x.ev,nota:x.nota,est:x.est})}><div class="av" ${x.ing?'style="background:var(--v2)"':''}>${x.emo}</div><div class="grow"><b>${esc(x.t)}</b><div class="sub">${esc(x.sub||'')}</div></div><b class="${x.ing?'v':'r'}" style="white-space:nowrap">${x.txt}</b></div>`).join(''):'<div class="sub" style="margin-top:6px">No hay nada cargado para los próximos 30 días.</div>'}</div>
    <div class="card" style="background:var(--am2);border:0"><b>💬 Aviso del lunes</b><div class="sub" style="color:#6b5200">“${esc(sem.frase)}” Les llega a los 3 en el celular.</div></div>`}
 
 function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cuenta)continue;if(!g.has(m.cuenta))g.set(m.cuenta,[]);g.get(m.cuenta).push(m)}
@@ -236,7 +236,7 @@ function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cu
     <div class="sub" style="margin-top:4px">Pagado en ${hoy().slice(0,4)}: ${platC(h.pagado)} en plata${platCfg().herreroCredito?' + '+esc(platCfg().herreroCredito):''}</div></div>`)}
   // el pastoreo de cada pensionado
   if(typeof pastDuenos==='function'&&typeof pastTar==='function'&&pastTar())for(const [d,l] of pastDuenos()){if(!l.some(c=>c.estado==='Activo'))continue;try{const q=pastCuenta(d);
-    out.push(`<div class="card" data-act="pastoreo" data-dueno="${esc(d)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><b>🌾 ${esc(d)}</b><b class="v">${pastPlata(q.total)}</b></div><div class="sub">Pastoreo al ${platDD(q.fin)} · ${q.caballos} caballos${q.crias?' + '+q.crias+' crías':''} · después ≈ ${pastMon()} ${Math.round(q.mensual).toLocaleString('es-AR')} por mes</div></div>`)}catch(e){}}
+    out.push(`<div class="card" data-act="pastoreo" data-dueno="${esc(d)}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:8px"><b>🌾 ${esc(d)}</b><b class="v">${pastPlata(q.total)}</b></div><div class="sub">${(v=>v.length?'<b>Falta cobrar: '+v.map(pastMes).join(', ')+'</b> · ':'')(pastSinCobrar(d).filter(x=>x.fin<hoy()))}Pastoreo al ${platDD(q.fin)} · ${q.caballos} caballos${q.crias?' + '+q.crias+' crías':''} · después ≈ ${pastMon()} ${Math.round(q.mensual).toLocaleString('es-AR')} por mes</div></div>`)}catch(e){}}
   out.push(...unaVez);
   // otras cuentas con algo pendiente
   for(const [c,ms] of g.entries()){if(ms.every(m=>m.tipo==='ingreso'&&platRubro(m)==='Ventas')||/herrero/i.test(c))continue;const pend=ms.filter(m=>m.estado==='pendiente');if(!pend.length)continue;
@@ -249,7 +249,7 @@ function platCuentasHtml(){const g=new Map();for(const m of platMovs()){if(!m.cu
   return out.join('')||'<div class="card">Las cuentas aparecen cuando un movimiento tiene “con quién” (ej. el herrero, un comprador, un pensionado).</div>'}
 
 function platFila(m){const p=platPesos(m),ing=m.tipo==='ingreso';
-  return `<div class="row" ${m.virt?`data-act="pastoreo" data-dueno="${esc(m.cuenta)}" style="cursor:pointer"`:canWrite?`data-act="platEditar" data-k="${m.id}" style="cursor:pointer"`:''}><div class="av" ${ing?'style="background:var(--v2)"':''}>${PLATA_EMO[platRubro(m)]||'💵'}</div><div class="grow"><b>${esc(m.detalle||platRubro(m))}</b>${m.estado==='pendiente'?` <span class="tag">${ing?'a cobrar':'a confirmar'}</span>`:''}
+  return `<div class="row" ${m.virt?`data-act="pastoreo" data-dueno="${esc(m.cuenta)}" data-mes="${m.mes||''}" style="cursor:pointer"`:canWrite?`data-act="platEditar" data-k="${m.id}" style="cursor:pointer"`:''}><div class="av" ${ing?'style="background:var(--v2)"':''}>${PLATA_EMO[platRubro(m)]||'💵'}</div><div class="grow"><b>${esc(m.detalle||platRubro(m))}</b>${m.estado==='pendiente'?` <span class="tag">${ing?'a cobrar':'a confirmar'}</span>`:''}
    <div class="sub">${platDD(m.fecha)} · ${esc(platRubro(m))}${m.cuenta?' · '+esc(m.cuenta):''}${m.moneda==='U$S'?' · '+platM(+m.monto,'U$S')+(m.cotiz?' × '+Math.round(+m.cotiz).toLocaleString('es-AR'):''):''}${m.archivo?' 📎':''}</div></div>
    <b class="${ing?'v':'r'}" style="white-space:nowrap">${ing?'+':'−'}${platM(p).replace('−','').replace('$ ','')}</b></div>`}
 function platMovsHtml(){let l=platMovs();if(PLATA.ver)l=l.filter(m=>platRubro(m)===PLATA.ver);
@@ -294,10 +294,10 @@ if(window.EXTRA_ACTS){
     try{await db.collection('plata').doc(d.k).delete();toast('Borrado')}catch(e){console.error(e);toast('No se pudo borrar.');return}pantallaPlata()};
   // cuando se marca cobrado el pastoreo, se anota el ingreso (en U$S; la cotización se completa cuando se sabe)
   const pastCobradoOrig=EXTRA_ACTS.pastCobrado;
-  if(pastCobradoOrig)EXTRA_ACTS.pastCobrado=async(d,t)=>{const q=typeof PAST_Q!=='undefined'?PAST_Q:null;const antes=q&&(pastCfg().cobradoHasta||{})[q.dueno];await pastCobradoOrig(d,t);
-    if(!PLATA.ok||!q||(pastCfg().cobradoHasta||{})[q.dueno]===antes)return;
+  if(pastCobradoOrig)EXTRA_ACTS.pastCobrado=async(d,t)=>{const q=typeof PAST_Q!=='undefined'?PAST_Q:null;const antes=q&&q.cobrada;await pastCobradoOrig(d,t);
+    if(!PLATA.ok||!q||antes||!pastGuardada(q.dueno,q.mes).cobrada)return;
     const id='p-past-'+norm(q.dueno).replace(/\W+/g,'-')+'-'+q.fin;if(S.plata.some(x=>x.id===id))return;
-    try{await db.collection('plata').doc(id).set({tipo:'ingreso',fecha:hoy(),rubro:'Pastoreo',detalle:'Pastoreo hasta el '+fmt(q.fin),moneda:(pastCfg().moneda||'U$S')==='U$S'?'U$S':'$',monto:Math.round(q.total*100)/100,cotiz:null,estado:'hecho',cuenta:q.dueno,nota:'Completar la cotización del día que se cobró.',por:uid||''});toast('Anotado también en Plata')}catch(e){console.error(e)}};
+    try{await db.collection('plata').doc(id).set({tipo:'ingreso',fecha:hoy(),rubro:'Pastoreo',detalle:'Pastoreo '+pastMes(q),moneda:(pastCfg().moneda||'U$S')==='U$S'?'U$S':'$',monto:Math.round(q.total*100)/100,cotiz:null,estado:'hecho',cuenta:q.dueno,nota:'Completar la cotización del día que se cobró.',por:uid||''});toast('Anotado también en Plata')}catch(e){console.error(e)}};
 }
 
 /* ================= Cuánto sale un caballo (Tomás, 25/12/2026) =================
