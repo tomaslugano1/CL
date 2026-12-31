@@ -131,8 +131,8 @@ function pastResumen(q){
   const NOM={Herrada:'Herraje',Desvasada:'Desvase',Desparasitación:'Desparasitación',Vacuna:'Vacuna',Veterinario:'Veterinario',Anemia:'Anemia',Muelas:'Muelas'};
   const ap=(q.dueno.split(' ').pop()||'').toUpperCase(),corto=n=>String(n||'').replace(new RegExp(' \\('+ap+'\\)','i'),'').replace(new RegExp('\\s+(PENSIONAD[OA]S?|'+ap+')\\b','gi'),'').replace(/^CRÍA DE /i,'Cría de ');
   const conDet=e=>/Veterinario|Vacuna|Anemia/.test(e.tipo)&&e.detalle&&e.detalle!==e.tipo;
-  const hechos=new Map();for(const [e,inc] of [...q.desv.map(e=>[e,1]),...q.aparte.map(e=>[e,0]),...(q.herr||[]).map(e=>[e,2])]){const k=e.fecha+'|'+e.tipo+'|'+inc+'|'+(conDet(e)?e.detalle:'');if(!hechos.has(k))hechos.set(k,{f:e.fecha,t:NOM[e.tipo]||e.tipo,inc,det:conDet(e)?e.detalle:'',l:[]});hechos.get(k).l.push(byId(e.caballoId))}
-  const trabajos=[...[...hechos.values()].map(h=>({f:h.f,a:h.t,b:h.l.length>3?(h.l.every(c=>c?.sexo==='Hembra')?plural(h.l.length,'yegua','yeguas'):plural(h.l.length,'caballo','caballos')):(x=>x.length>1?x.slice(0,-1).join(', ')+' y '+x[x.length-1]:x[0]||'')(h.l.map(c=>corto(c?.nombre)))+(h.det?' · '+h.det.charAt(0).toLowerCase()+h.det.slice(1):''),c:h.inc===2?'a tu cargo':h.inc?'incluido':'aparte'})),
+  const hechos=new Map();for(const [e,inc] of [...q.desv.map(e=>[e,1]),...q.aparte.map(e=>[e,0]),...(q.herr||[]).map(e=>[e,2])]){const ext=e.tipo==='Veterinario'&&(e.externo||/externo|de ellos/i.test(e.obs||'')),k=e.fecha+'|'+e.tipo+'|'+inc+'|'+(conDet(e)?e.detalle:'')+(ext?'|ext':'');if(!hechos.has(k))hechos.set(k,{f:e.fecha,t:ext?'Veterinario externo':NOM[e.tipo]||e.tipo,inc,det:conDet(e)?e.detalle:'',l:[]});hechos.get(k).l.push(byId(e.caballoId))}
+  const trabajos=[...[...hechos.values()].map(h=>({f:h.f,a:h.t,b:h.l.length>3?(h.l.every(c=>c?.sexo==='Hembra')?plural(h.l.length,'yegua','yeguas'):plural(h.l.length,'caballo','caballos')):(x=>{const cr=x.length>1&&x.every(n=>/^Cría de /.test(n));if(cr)x=x.map(n=>n.slice(8));const j=x.length>1?x.slice(0,-1).join(', ')+' y '+x[x.length-1]:x[0]||'';return cr?'Crías de '+j:j})(h.l.map(c=>corto(c?.nombre)))+(h.det?' · '+h.det.charAt(0).toLowerCase()+h.det.slice(1):''),c:h.inc===2?'a tu cargo':h.inc?'incluido':'aparte'})),
     ...q.partos.map(e=>{const m=byId(e.caballoId);return {f:e.fecha,a:'Parto',b:corto(m?.nombre)+(/hembra/i.test(e.detalle||'')?' · hembra':/macho/i.test(e.detalle||'')?' · macho':''),c:'bien'}})].sort((a,b)=>a.f.localeCompare(b.f));
   return {cobro,trabajos,periodo:pastDD(q.ini)+' al '+fmt(q.fin)}}
 
@@ -161,7 +161,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   for(const f of F){const cria=!!f.cria;fila(nombre(f.a.replace('↳ ','')),cria?'al pie · incluida':f.b.replace(/ · \d+ × .*/,'').replace(', hembra','').replace(', macho','').replace('pare aprox. el','pare el'),'',{gris:cria,ind:cria,wa:cria?280:300,wb:600})}
   y+=46;
   titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:300,xb:M+320,wb:450});total('Total a pagar',pastPlata(q.total));y+=16;
-  if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,'',{wa:330,xb:M+360,wb:TW-360})}
+  if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,'',{wa:390,xb:M+410,wb:TW-410})}
   x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
