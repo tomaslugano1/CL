@@ -87,6 +87,22 @@ label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--mu
 .li:last-child{border-bottom:0}
 .li .sub{color:var(--muted);font-size:.8rem}
 .hcards{display:flex;flex-direction:column;gap:8px}
+.pgnums{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:2px 0 14px}
+.pgnums div{background:var(--none-bg);border-radius:12px;padding:10px 8px;text-align:center}
+.pgnums b{display:block;font-size:24px;line-height:1.1;font-weight:700}.pgnums span{font-size:12px;color:var(--muted)}
+.pgnums div:first-child{background:var(--fg);color:var(--on-pri)}.pgnums div:first-child span{color:inherit;opacity:.75}
+.pgl{position:relative;display:flex;flex-direction:column;gap:8px}
+.pgl:before{content:'';position:absolute;left:61px;top:20px;bottom:20px;width:2px;background:var(--line)}
+.pgit{position:relative;display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px 8px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pgit .pgy{width:30px;flex:none;font-size:12px;font-weight:600;color:var(--muted);text-align:right}
+.pgit .pgav{width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;border:3px solid var(--surface);box-shadow:0 0 0 1.5px var(--line);background:var(--none-bg);position:relative;z-index:1}
+.pgit .pgav img{width:100%;height:100%;object-fit:cover}
+.pgit.Macho .pgav{box-shadow:0 0 0 2px var(--bar-m)}.pgit.Hembra .pgav{box-shadow:0 0 0 2px var(--bar-h)}
+.pgini{font-size:20px;font-weight:600;color:var(--muted)}.pgini.Macho{background:var(--macho);color:var(--bar-m)}.pgini.Hembra{background:var(--hembra);color:var(--bar-h)}
+.pgit .grow{flex:1;min-width:0}.pgit .pill{flex:none;margin-left:auto}
+.pgit .nm{display:block;font-weight:600}.pgit .meta{display:block;font-size:13px;color:var(--muted)}
+.pgit.baja{opacity:.5;padding-top:2px;padding-bottom:2px}.pgit.baja .pgav{width:30px;height:30px;margin:0 7px;font-size:14px}
+.pgnace .pgav{border-style:dashed}.pgtag{font-style:normal;font-size:11px;font-weight:600;background:var(--ok-bg);color:var(--ok);border-radius:6px;padding:1px 6px;margin-left:4px}
 .hcard{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--line);cursor:pointer;background:var(--surface);text-align:left;width:100%;font:inherit;color:inherit}
 .hcard.Macho{background:var(--macho)} .hcard.Hembra{background:var(--hembra)}
 .hcard.baja{opacity:.55}

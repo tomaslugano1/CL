@@ -171,7 +171,7 @@ function renderFicha(){
   const b_ev=`${sec('Eventos',canWrite?`<button class="btn sm pri" data-evento="${c.id}">+ Evento</button>`:'',tbE.html+(evsF.length?`<div class="tlw">${filaEv(evsF[0])}</div>${evsF.length>1?`<details class="desp mas" data-k="${kE}" ${UI.abiertos?.has(kE)?'open':''}><summary><div class="grow">Ver todos (${evsF.length})</div><span class="go">›</span></summary><div class="tlw">${evsF.slice(1).map(filaEv).join('')}</div></details>`:''}`:`<div class="muted small">${tbE.v==='mov'?'Sin movimientos registrados.':'Sin eventos registrados.'}</div>`))}`;
   const b_ped=!(c.padre||c.madre)?sec('Pedigree',canWrite?`<button class="btn sm" data-edit="${c.id}">Cargar padres</button>`:'','<div class="muted small">Padre y madre sin cargar.</div>'):`${sec('Pedigree',`<div class="row"><button class="btn sm" data-act="pedShare" data-id="${c.id}">Compartir</button>${canWrite?`<button class="btn sm" data-edit="${c.id}">Editar</button>`:''}</div>`,`<div class="treewrap">${arbol4(c,padre,madre)}</div><p class="note" style="margin:6px 0 0">Deslizá para ver los bisabuelos. Tocá un caballo para abrir su ficha.</p>`)}`;
   const b_prog=`${progenieSec(c,hijos)}`;
-  const b_herm=`${herm.length?sec('Hermanos (misma madre)','',`<div class="small">${herm.map(h=>`<span class="a" data-open="${h.id}">${esc(h.nombre)}</span>${h.estado!=='Activo'?' ('+esc(h.estado.toLowerCase())+')':''}`).join(' · ')}</div>`):''}`;
+  const b_herm=hermanosSec(c,herm);
   const b_med=`${seccionMedios(c)}`;
   // "Compartir ficha": una imagen prolija de cualquier caballo para mandar (pedido de Tomás el 5/11)
   const b_fb=`<div class="fbtns"><button class="btn ancho" data-act="fichaShare" data-id="${c.id}">Compartir ficha</button>${canWrite?`<button class="btn ancho" data-edit="${c.id}">Editar datos</button>
@@ -240,18 +240,29 @@ function hoyHace(h){const f=h.sexo==='Hembra';
   if(h.estado==='Vendido')return (f?'Vendida':'Vendido')+(h.bajaFecha?' '+fmt(h.bajaFecha):'');
   if(h.estado==='Muerto')return h.bajaFecha&&h.nac&&h.bajaFecha===h.nac?(f?'Nació muerta':'Nació muerto'):'Murió'+(h.bajaFecha?' '+fmt(h.bajaFecha):'');
   return h.estado}
+/* Progenie y hermanos más vistosos (pedido de Tomás el 31/12/2026: "pasa muy desapercibido"):
+   números grandes arriba, y cada cría con su foto (o un circulito ♀/♂), el año al costado y qué hace hoy. */
+function pgAvatar(h){const f=(h.fotos||[])[0];return f?imgEnc(h,f,'pgav',h.nombre):`<span class="pgav pgini ${esc(h.sexo||'')}">${h.sexo==='Hembra'?'♀':h.sexo==='Macho'?'♂':'?'}</span>`}
+function pgFila(h,sub,tag){const baja=h.estado!=='Activo',hh=hoyHace(h);
+  return `<button class="pgit ${esc(h.sexo||'')} ${baja?'baja':''}" data-open="${h.id}"><span class="pgy">${h.camada||(h.nac||'').slice(0,4)||'—'}</span>${pgAvatar(h)}<span class="grow"><span class="nm">${esc(h.nombre)}</span><span class="meta">${esc(sub||'')}${tag?` <i class="pgtag">${esc(tag)}</i>`:''}</span></span><span class="pill ${baja?'p-none':h.categoria==='Jugadores'?'p-premio':'p-ok'}">${esc(hh)}</span></button>`}
+function pgNums(items){return `<div class="pgnums">${items.filter(x=>x[0]||x[2]).map(([n,t])=>`<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>`}
 function progenieSec(c,hijos){
   const madre=c.sexo==='Hembra',srv=madre?S.servicios.filter(x=>norm(x.madre)===norm(c.nombre)):[];
   const porNacer=srv.filter(x=>x.estado==='Preñada'),abortos=srv.filter(x=>x.estado==='Abortó');
   if(!hijos.length&&!porNacer.length&&!abortos.length)return '';
-  const vivos=hijos.filter(h=>h.estado==='Activo'),cuenta=(n,a,b)=>n?`${n} ${n===1?a:b}`:'';
-  const resumen=[cuenta(hijos.length,'cría','crías'),cuenta(vivos.filter(h=>h.categoria==='Jugadores').length,'jugando','jugando'),
-    cuenta(vivos.filter(h=>h.categoria!=='Jugadores').length,'en la manada','en la manada'),cuenta(hijos.filter(h=>h.estado==='Vendido').length,'vendida','vendidas'),
-    cuenta(hijos.filter(h=>h.estado==='Muerto').length,'muerta','muertas'),cuenta(porNacer.length,'por nacer','por nacer'),cuenta(abortos.length,'aborto','abortos')].filter(Boolean).join(' · ');
+  const vivos=hijos.filter(h=>h.estado==='Activo'),jug=vivos.filter(h=>h.categoria==='Jugadores').length;
+  const nums=pgNums([[hijos.length,hijos.length===1?'cría':'crías',1],[jug,'jugando'],[vivos.length-jug,'en la manada'],[hijos.filter(h=>h.estado==='Vendido').length,'vendidas'],[hijos.filter(h=>h.estado==='Muerto').length,'murieron'],[abortos.length,'abortos']]);
   const otro=h=>madre?(h.padre?'de '+h.padre:''):(h.madre?'de '+h.madre:'');
-  const fila=h=>`<button class="hcard ${esc(h.sexo)} chico ${h.estado!=='Activo'?'baja':''}" data-open="${h.id}"><div class="grow"><div class="nm">${esc(h.nombre)}</div><div class="meta">${esc([h.camada?'Camada '+h.camada:'',otro(h)].filter(Boolean).join(' · '))}</div></div><span class="pill ${h.estado==='Activo'?'p-ok':'p-none'}">${esc(hoyHace(h))}</span><span class="go">›</span></button>`;
-  const extra=x=>`<div class="hcard chico baja"><div class="grow"><div class="nm">${x.estado==='Preñada'?'Por nacer':'Abortó'}</div><div class="meta">${esc([x.temporada?'Temporada '+x.temporada:'',x.padrillo?'de '+x.padrillo:'',x.estado==='Preñada'&&x.fpp?'parto '+fmt(x.fpp):''].filter(Boolean).join(' · '))}</div></div></div>`;
-  return sec(madre?'Progenie':'Crías','',`<p class="small muted" style="margin:0 0 8px">${esc(resumen)}</p><div class="list">${porNacer.map(extra).join('')}${hijos.slice().sort((a,b)=>(b.camada||0)-(a.camada||0)||sortCab(a,b)).map(fila).join('')}${abortos.map(extra).join('')}</div>`)}
+  const pn=x=>{const d=x.fpp?Math.round((new Date(x.fpp+'T12:00')-new Date(hoy()+'T12:00'))/864e5):null;
+    return `<div class="pgit pgnace"><span class="pgy">${x.temporada||''}</span><span class="pgav pgini">·</span><span class="grow"><span class="nm">Por nacer</span><span class="meta">${esc([x.padrillo?'de '+x.padrillo:'',x.fpp?'parto '+fmt(x.fpp):''].filter(Boolean).join(' · '))}</span></span><span class="pill p-warn">${d==null?'En camino':d>0?'faltan '+d+' días':d===0?'hoy':'pasó la fecha'}</span></div>`};
+  const ab=x=>`<div class="pgit baja"><span class="pgy">${x.temporada||''}</span><span class="pgav pgini">×</span><span class="grow"><span class="nm">Abortó</span><span class="meta">${esc(x.padrillo?'de '+x.padrillo:'')}</span></span></div>`;
+  const lista=hijos.slice().sort((a,b)=>(b.camada||+(b.nac||'').slice(0,4)||0)-(a.camada||+(a.nac||'').slice(0,4)||0)||sortCab(a,b));
+  return sec(madre?'Progenie':'Crías','',`${nums}<div class="pgl">${porNacer.map(pn).join('')}${lista.map(h=>pgFila(h,otro(h))).join('')}${abortos.map(ab).join('')}</div>`)}
+function hermanosSec(c,herm){if(!herm.length)return '';
+  const ent=h=>c.padre&&h.padre&&norm(h.padre)===norm(c.padre);
+  const lista=herm.slice().sort((a,b)=>(b.camada||+(b.nac||'').slice(0,4)||0)-(a.camada||+(a.nac||'').slice(0,4)||0)||sortCab(a,b));
+  const n=lista.filter(ent).length;
+  return sec('Hermanos','',`<p class="small muted" style="margin:0 0 10px">Hijos de ${esc(c.madre)}${n?` · ${n===1?'1 es hermano entero':n+' son hermanos enteros'} (mismo padre)`:''}</p><div class="pgl">${lista.map(h=>pgFila(h,h.padre?'de '+h.padre:'',ent(h)?'entero':'')).join('')}</div>`)}
 
 /* Lector de chips por Bluetooth (pedido de Tomás el 27/10/2026): sin tocar ningún botón.
    Los lectores en modo teclado ("HID") escriben el número muy rápido, como si fuera un teclado.
