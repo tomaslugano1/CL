@@ -251,13 +251,13 @@ function progenieSec(c,hijos){
   const porNacer=srv.filter(x=>x.estado==='Preñada'),abortos=srv.filter(x=>x.estado==='Abortó');
   if(!hijos.length&&!porNacer.length&&!abortos.length)return '';
   const vivos=hijos.filter(h=>h.estado==='Activo'),jug=vivos.filter(h=>h.categoria==='Jugadores').length;
-  const nums=pgNums([[hijos.length,hijos.length===1?'cría':'crías',1],[jug,'jugando'],[vivos.length-jug,'en la manada'],[hijos.filter(h=>h.estado==='Vendido').length,'vendidas'],[hijos.filter(h=>h.estado==='Muerto').length,'murieron'],[abortos.length,'abortos']]);
+  const nums=pgNums([[hijos.length,hijos.length===1?'cría':'crías',1],[jug,'jugando'],[vivos.length-jug,'en la manada'],(n=>[n,n===1?'vendida':'vendidas'])(hijos.filter(h=>h.estado==='Vendido').length),(n=>[n,n===1?'murió':'murieron'])(hijos.filter(h=>h.estado==='Muerto').length),[abortos.length,abortos.length===1?'aborto':'abortos']]);
   const otro=h=>madre?(h.padre?'de '+h.padre:''):(h.madre?'de '+h.madre:'');
   const pn=x=>{const d=x.fpp?Math.round((new Date(x.fpp+'T12:00')-new Date(hoy()+'T12:00'))/864e5):null;
     return `<div class="pgit pgnace"><span class="pgy">${x.temporada||''}</span><span class="pgav pgini">·</span><span class="grow"><span class="nm">Por nacer</span><span class="meta">${esc([x.padrillo?'de '+x.padrillo:'',x.fpp?'parto '+fmt(x.fpp):''].filter(Boolean).join(' · '))}</span></span><span class="pill p-warn">${d==null?'En camino':d>0?'faltan '+d+' días':d===0?'hoy':'pasó la fecha'}</span></div>`};
   const ab=x=>`<div class="pgit baja"><span class="pgy">${x.temporada||''}</span><span class="pgav pgini">×</span><span class="grow"><span class="nm">Abortó</span><span class="meta">${esc(x.padrillo?'de '+x.padrillo:'')}</span></span></div>`;
   const lista=hijos.slice().sort((a,b)=>(b.camada||+(b.nac||'').slice(0,4)||0)-(a.camada||+(a.nac||'').slice(0,4)||0)||sortCab(a,b));
-  return sec(madre?'Progenie':'Crías','',`${nums}<div class="pgl">${porNacer.map(pn).join('')}${lista.map(h=>pgFila(h,otro(h))).join('')}${abortos.map(ab).join('')}</div>`)}
+  return sec(madre?'Progenie':'Crías','',(()=>{const eg=x=>x.estado==='Activo'?0:1;lista.sort((a,b)=>eg(a)-eg(b));const ver=lista.filter((h,i)=>i<6&&h.estado==='Activo'),resto=lista.slice(ver.length);return `${nums}<div class="pgl chico">${porNacer.map(pn).join('')}${ver.map(h=>pgFila(h,otro(h))).join('')}</div>${resto.length||abortos.length?`<details class="hmmas"><summary>${ver.length?'Ver '+(resto.length+abortos.length)+' más':'Ver las '+resto.length}</summary><div class="pgl chico">${resto.map(h=>pgFila(h,otro(h))).join('')}${abortos.map(ab).join('')}</div></details>`:''}`})())}
 /* Hermanos en tres pestañas, como en Polo Breeder (pedido de Tomás el 31/12/2026): propios (misma madre y mismo padre),
    por madre y por padre. Cada uno con qué hace hoy. "MANADA" o padre vacío no cuenta como padre conocido. */
 function hermanosSec(c){
@@ -267,7 +267,7 @@ function hermanosSec(c){
   if(!G.some(g=>g[2].length))return '';
   const sel=(G.find(g=>g[2].length)||G[0])[0];
   return sec('Hermanos','',`<div class="hmt">${G.map(([k,t,l])=>`<input type="radio" name="hm-${c.id}" id="hm-${k}" ${k===sel?'checked':''}><label for="hm-${k}">${t} (${l.length})</label>`).join('')}
-   ${G.map(([k,t,l,sub])=>`<div class="pgl hmp hm-${k}">${l.length?l.sort(ord).map(h=>pgFila(h,sub(h))).join(''):`<p class="small muted" style="margin:4px 0">Sin hermanos ${k==='pro'?'propios':'por parte '+(k==='mad'?'de madre':'de padre')} cargados.</p>`}</div>`).join('')}</div>`)}
+   ${G.map(([k,t,l,sub])=>{l.sort(ord);const ver=l.filter((h,i)=>i<4&&h.estado==='Activo'),resto=l.slice(ver.length);return `<div class="pgl hmp chico hm-${k}">${l.length?ver.map(h=>pgFila(h,sub(h))).join('')+(resto.length?`<details class="hmmas"><summary>${ver.length?'Ver '+resto.length+' más':'Ver los '+resto.length}${(m=>m?` · ${m} ${m===1?'murió':'murieron'}`:'')(resto.filter(h=>h.estado==='Muerto').length)}</summary><div class="pgl chico">${resto.map(h=>pgFila(h,sub(h))).join('')}</div></details>`:''):`<p class="small muted" style="margin:4px 0">Sin hermanos ${k==='pro'?'propios':'por parte '+(k==='mad'?'de madre':'de padre')} cargados.</p>`}</div>`}).join('')}</div>`)}
 
 /* Lector de chips por Bluetooth (pedido de Tomás el 27/10/2026): sin tocar ningún botón.
    Los lectores en modo teclado ("HID") escriben el número muy rápido, como si fuera un teclado.
