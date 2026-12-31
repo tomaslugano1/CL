@@ -124,9 +124,11 @@ function pastResumen(q){
   const cobro=[...lotes.values()].sort((a,b)=>(a.lleg||'').localeCompare(b.lleg||'')).map(L=>({a:plural(L.n,'caballo','caballos')+' · '+(L.n===1?'llegó':'llegaron')+' el '+pastDD(L.lleg),b:pastDD(L.desde)+' al '+pastDD(L.hasta)+' · '+L.dias+' días',c:pastPlata(L.imp)}));
   // lo que se hizo: un renglón por día y trabajo ("30/11 · Desvase · 5 yeguas · incluido")
   const NOM={Herrada:'Herraje',Desvasada:'Desvase',Desparasitación:'Desparasitación',Vacuna:'Vacuna',Veterinario:'Veterinario',Anemia:'Anemia',Muelas:'Muelas'};
-  const hechos=new Map();for(const [e,inc] of [...q.desv.map(e=>[e,1]),...q.aparte.map(e=>[e,0]),...(q.herr||[]).map(e=>[e,2])]){const k=e.fecha+'|'+e.tipo+'|'+inc;if(!hechos.has(k))hechos.set(k,{f:e.fecha,t:NOM[e.tipo]||e.tipo,inc,l:[]});hechos.get(k).l.push(byId(e.caballoId))}
-  const trabajos=[...[...hechos.values()].map(h=>({f:h.f,a:h.t,b:h.l.length>3?(h.l.every(c=>c?.sexo==='Hembra')?plural(h.l.length,'yegua','yeguas'):plural(h.l.length,'caballo','caballos')):h.l.map(c=>c?.nombre||'').join(', '),c:h.inc===2?'a tu cargo':h.inc?'incluido':'aparte'})),
-    ...q.partos.map(e=>{const m=byId(e.caballoId);return {f:e.fecha,a:'Parto',b:(m?.nombre||'')+(/hembra/i.test(e.detalle||'')?' · hembra':/macho/i.test(e.detalle||'')?' · macho':''),c:'bien'}})].sort((a,b)=>a.f.localeCompare(b.f));
+  const ap=(q.dueno.split(' ').pop()||'').toUpperCase(),corto=n=>String(n||'').replace(new RegExp(' \\('+ap+'\\)','i'),'').replace(new RegExp('\\s+(PENSIONAD[OA]S?|'+ap+')\\b','gi'),'').replace(/^CRÍA DE /i,'Cría de ');
+  const conDet=e=>/Veterinario|Vacuna|Anemia/.test(e.tipo)&&e.detalle&&e.detalle!==e.tipo;
+  const hechos=new Map();for(const [e,inc] of [...q.desv.map(e=>[e,1]),...q.aparte.map(e=>[e,0]),...(q.herr||[]).map(e=>[e,2])]){const k=e.fecha+'|'+e.tipo+'|'+inc+'|'+(conDet(e)?e.detalle:'');if(!hechos.has(k))hechos.set(k,{f:e.fecha,t:NOM[e.tipo]||e.tipo,inc,det:conDet(e)?e.detalle:'',l:[]});hechos.get(k).l.push(byId(e.caballoId))}
+  const trabajos=[...[...hechos.values()].map(h=>({f:h.f,a:h.t,b:h.l.length>3?(h.l.every(c=>c?.sexo==='Hembra')?plural(h.l.length,'yegua','yeguas'):plural(h.l.length,'caballo','caballos')):(x=>x.length>1?x.slice(0,-1).join(', ')+' y '+x[x.length-1]:x[0]||'')(h.l.map(c=>corto(c?.nombre)))+(h.det?' · '+h.det.charAt(0).toLowerCase()+h.det.slice(1):''),c:h.inc===2?'a tu cargo':h.inc?'incluido':'aparte'})),
+    ...q.partos.map(e=>{const m=byId(e.caballoId);return {f:e.fecha,a:'Parto',b:corto(m?.nombre)+(/hembra/i.test(e.detalle||'')?' · hembra':/macho/i.test(e.detalle||'')?' · macho':''),c:'bien'}})].sort((a,b)=>a.f.localeCompare(b.f));
   return {cobro,trabajos,periodo:pastDD(q.ini)+' al '+fmt(q.fin)}}
 
 async function dibujarPastoreo(q){await cargarFuentesFicha();
