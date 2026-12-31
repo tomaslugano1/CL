@@ -5,7 +5,7 @@
      con cría al pie, vacía o descanso, destete). La cría al pie va incluida en el precio de la madre.
    - Próximo cobro: desde el día después del último cobro (o desde que llegó) hasta fin de mes, proporcional a los días.
    - Tarifas, qué incluye y qué va aparte (los trabajos del período: el desvase de las yeguas va incluido).
-   Se manda por WhatsApp como imagen (igual que los otros cuadros) o como texto.
+   Se manda por WhatsApp como PDF (hoja A4, "Pastoreo diciembre 2026.pdf") o como texto.
    Las tarifas y "cobrado hasta" se guardan en la configuración de la app (no en el código: el repo es público). */
 const PAST_CATS=[['prenada','Yegua preñada'],['ultimo','Yegua preñada, último mes antes de parir'],['cria','Yegua con cría al pie'],['vacia','Yegua vacía'],['descanso','Descanso'],['polo','Caballo de polo en training'],['destete','Destete con ración']];
 const PAST_TXT=Object.fromEntries(PAST_CATS);
@@ -112,11 +112,11 @@ function pantallaPastoreo(dueno){const q=pastCuenta(dueno);PAST_Q=q;const t=past
    <p class="small muted">Cuando un caballo cambia de categoría (pare, se desteta la cría), desde ese mes se cobra la nueva.</p>
    <h3 class="ph">4 · Qué incluye</h3>
    <p>${esc(pastIncluye(q))}</p><p>${esc(pastAparte())}</p>${q.aparte.length?`<p><b>Aparte en este período:</b> ${q.aparte.map(e=>esc(fmt(e.fecha)+' '+(byId(e.caballoId)?.nombre||'')+' · '+(e.detalle||e.tipo)+(e.precio?' · $ '+(+e.precio).toLocaleString('es-AR'):''))).join(' · ')}</p>`:''}${pastPartos(q)?`<p>${esc(pastPartos(q))}</p>`:''}
-   <div class="row" style="margin-top:14px;flex-wrap:wrap">${puedeCompartirArchivos()?'<button class="btn pri" data-act="pastImg">Mandar por WhatsApp</button>':''}<button class="btn ${puedeCompartirArchivos()?'':'pri'}" data-act="pastBajar">Descargar imagen</button><button class="btn" data-act="pastTexto">Mandar como texto</button></div>
+   <div class="row" style="margin-top:14px;flex-wrap:wrap">${puedeCompartirArchivos()?'<button class="btn pri" data-act="pastImg">Mandar por WhatsApp</button>':''}<button class="btn ${puedeCompartirArchivos()?'':'pri'}" data-act="pastBajar">Descargar PDF</button><button class="btn" data-act="pastTexto">Mandar como texto</button></div>
    ${canWrite?`<div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="pastCobrado">Marcar cobrado hasta el ${pastDD(q.fin)}</button><button class="btn" data-act="pastTarifas">Tarifas</button></div>
    <details style="margin-top:10px"><summary class="small muted">Cambiar la categoría de un caballo a mano</summary>${q.act.filter(x=>x.cat.k!=='pie').map(x=>`<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0"><span>${esc(x.c.nombre)}</span>${sel(x)}</div>`).join('')}<p class="note">Lo normal es dejarla en automática: sale de los servicios, los partos y los destetes.</p></details>`:''}`)}
 
-/* ---- Como imagen (una página, para WhatsApp) ---- */
+/* ---- Como PDF (una hoja A4, como factura, para WhatsApp; Tomás, 31/12: "Pastoreo diciembre", siempre igual y solo cambia el mes) ---- */
 /* ---- Lo que se le manda (Tomás, 15/12): ordenado como el primero (caballo por caballo), pero con poco texto.
    Los 3 cuadros, los caballos con su categoría, el cobro por lote con fechas y días, y lo que se hizo en el período en una línea cada cosa. ---- */
 function pastResumen(q){
@@ -137,16 +137,18 @@ function pastResumen(q){
   return {cobro,trabajos,periodo:pastDD(q.ini)+' al '+fmt(q.fin)}}
 
 async function dibujarPastoreo(q){await cargarFuentesFicha();
-  const SER='"Playfair Display", Georgia, serif',SAN='Inter, system-ui, sans-serif',W=1080,M=60,TW=W-2*M,V='#2f4a32',G='#777',CL='#f1f4ee',RH=64;
+  const SER='"Playfair Display", Georgia, serif',SAN='Inter, system-ui, sans-serif',M=60,V='#2f4a32',G='#777',CL='#f1f4ee',RH=64;
   const R=pastResumen(q),F=pastFilas(q);
   const me=document.createElement('canvas').getContext('2d');
   const corta=(t,font,w)=>{me.font=font;let s=t;while(me.measureText(s).width>w&&s.length>4)s=s.slice(0,-2);return s===t?s:s.replace(/\s*\S?$/,'')+'…'};
   const ap=(q.dueno.split(' ').pop()||'').toUpperCase(),nombre=n=>n.replace(new RegExp(' \\('+ap+'\\)','i'),'').replace(new RegExp('\\s+(PENSIONAD[OA]S?|'+ap+')\\b','gi'),'').replace(/^CRÍA DE /i,'Cría de ');
-  const H=120+150+170+(64+F.length*RH)+(64+(R.cobro.length+1)*RH+16)+(R.trabajos.length?64+R.trabajos.length*RH:0)+140+70;
-  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const H0=120+150+170+(64+F.length*RH)+(64+(R.cobro.length+1)*RH+16)+(R.trabajos.length?64+R.trabajos.length*RH:0)+140+70;
+  // siempre hoja A4: si hay muchos renglones, el dibujo se hace más ancho y todo entra en la misma hoja
+  const A4=842/595,W=Math.max(1080,Math.ceil(H0/A4)),H=Math.round(W*A4),TW=W-2*M,Z=Math.min(2,Math.sqrt(16e6/(W*H)));
+  const cv=document.createElement('canvas');cv.width=Math.round(W*Z);cv.height=Math.round(H*Z);const x=cv.getContext('2d');x.scale(Z,Z);
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0E0E0E';x.fillRect(0,0,W,120);await logoFicha(x,M);
   x.textBaseline='middle';x.fillStyle='#fff';x.font='600 30px '+SAN;x.letterSpacing='6px';x.fillText('DOÑA CECILIA',M+110,62);x.textAlign='right';x.font='500 22px '+SAN;x.letterSpacing='3px';x.fillText('PASTOREO',W-M,62);x.letterSpacing='0px';x.textAlign='left';x.textBaseline='alphabetic';
-  x.fillStyle='#111';x.font='700 54px '+SER;x.fillText('Pastoreo al '+fmt(hoy()),M,208);x.fillStyle=G;x.font='500 27px '+SAN;x.fillText('Período del '+R.periodo,M,252);
+  x.fillStyle='#111';x.font='700 54px '+SER;x.fillText('Pastoreo '+pastMes(q),M,208);x.fillStyle=G;x.font='500 27px '+SAN;x.fillText('Período del '+R.periodo,M,252);
   let y=286;// Tomás, 15/12: sin "por mes" (desde enero es siempre el mismo y este mes confunde): el total grande y cuántos caballos
   const kp=[['TOTAL A PAGAR AL '+fmt(q.fin),pastPlata(q.total),true],['CABALLOS',String(q.caballos)+(q.crias?' + '+q.crias+' crías':'')]],kws=[(TW-16)*0.64,(TW-16)*0.36];
   kp.forEach(([a,b,fuerte],i)=>{const kw=kws[i],bx=M+(i?kws[0]+16:0);x.fillStyle=fuerte?V:CL;x.beginPath();x.roundRect(bx,y,kw,124,14);x.fill();x.fillStyle=fuerte?'#cfdccb':G;x.font='600 19px '+SAN;x.letterSpacing='2px';x.fillText(a,bx+22,y+40);x.letterSpacing='0px';
@@ -163,10 +165,23 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:300,xb:M+320,wb:450});total('Total a pagar',pastPlata(q.total));y+=16;
   if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,'',{wa:390,xb:M+410,wb:TW-410})}
   x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las madres, curaciones y medicamentos básicos.',M,H-70-62);x.fillText('Tratamientos veterinarios, aparte.',M,H-70-30);
-  x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
-  return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
+  x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · emitido el '+fmt(hoy()),M,H-35);
+  const jpg=await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92));
+  return pdfDeImagen(await jpg.arrayBuffer(),cv.width,cv.height,'Pastoreo '+pastMes(q))}
+const pastMes=q=>PAST_MESES[+q.fin.slice(5,7)-1]+' '+q.fin.slice(0,4);
+// PDF de una hoja A4 con la imagen adentro (sin librerías)
+function pdfDeImagen(jpg,w,h,titulo){const enc=new TextEncoder(),partes=[],pos=[];let n=0;
+  const pon=d=>{const b=typeof d==='string'?enc.encode(d):new Uint8Array(d);partes.push(b);n+=b.length},obj=(i,...ds)=>{pos[i]=n;pon(i+' 0 obj\n');ds.forEach(pon);pon('\nendobj\n')};
+  const dib='q 595 0 0 842 0 0 cm /I Do Q',hex=[...titulo].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('');
+  pon('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>');
+  obj(4,`<</Length ${dib.length}>>\nstream\n${dib}\nendstream`);
+  obj(5,`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.byteLength}>>\nstream\n`,jpg,'\nendstream');
+  obj(6,`<</Title<FEFF${hex}>>>`);const xr=n;
+  pon('xref\n0 7\n0000000000 65535 f \n'+[1,2,3,4,5,6].map(i=>String(pos[i]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size 7/Root 1 0 R/Info 6 0 R>>\nstartxref\n${xr}\n%%EOF`);
+  return new Blob(partes,{type:'application/pdf'})}
 
-function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`,'','*Caballos*'];
+function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo ${pastMes(q)}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`,'','*Caballos*'];
   for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')}`);
   o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.bt||f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
   if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b}`)}
@@ -195,10 +210,10 @@ EXTRA_ACTS.pastCobrado=async()=>{const q=PAST_Q;if(!q)return;if(!confirm(`¿Marc
 document.addEventListener('change',async e=>{const id=e.target?.dataset?.pastfijo;if(!id||!PAST_Q)return;const f={...(pastCfg().fijo||{})};if(e.target.value)f[id]=e.target.value;else delete f[id];
   try{await guardarPastoreo({fijo:f},'Categoría guardada')}catch(err){console.error(err);toast('No se pudo guardar.');return}pantallaPastoreo(PAST_Q.dueno)});
 let PAST_IMG=null;
-const pastArchivo=async()=>{const b=await dibujarPastoreo(PAST_Q);PAST_IMG=new File([b],nomArch('Pastoreo '+PAST_Q.dueno+' '+fmt(hoy()).replace(/\//g,'-'))+'.jpg',{type:'image/jpeg'});return PAST_IMG};
-EXTRA_ACTS.pastImg=async()=>{if(!PAST_Q)return;toast('Armando el cuadro…');try{const f=await pastArchivo();await navigator.share({files:[f]})}catch(e){if(e?.name!=='AbortError'){console.error(e);toast('No se pudo compartir. Probá “Descargar imagen”.')}}};
-EXTRA_ACTS.pastBajar=async()=>{if(!PAST_Q)return;let f;try{f=await pastArchivo()}catch(e){console.error(e);toast('No se pudo armar el cuadro.');return}
-  if(downloads){try{await downloads.save({filename:f.name,data:f});toast('Imagen lista')}catch(e){if(e?.code!=='declined')toast('No se pudo descargar.')}return}
+const pastArchivo=async()=>{const b=await dibujarPastoreo(PAST_Q);PAST_IMG=new File([b],nomArch('Pastoreo '+pastMes(PAST_Q))+'.pdf',{type:'application/pdf'});return PAST_IMG};
+EXTRA_ACTS.pastImg=async()=>{if(!PAST_Q)return;toast('Armando el PDF…');try{const f=await pastArchivo();await navigator.share({files:[f]})}catch(e){if(e?.name!=='AbortError'){console.error(e);toast('No se pudo compartir. Probá “Descargar PDF”.')}}};
+EXTRA_ACTS.pastBajar=async()=>{if(!PAST_Q)return;let f;try{f=await pastArchivo()}catch(e){console.error(e);toast('No se pudo armar el PDF.');return}
+  if(downloads){try{await downloads.save({filename:f.name,data:f});toast('PDF listo')}catch(e){if(e?.code!=='declined')toast('No se pudo descargar.')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()};
 EXTRA_ACTS.pastTexto=async()=>{if(!PAST_Q)return;const txt=textoPastoreo(PAST_Q);
   if(navigator.share){try{await navigator.share({text:txt});return}catch(e){if(e?.name==='AbortError')return}}

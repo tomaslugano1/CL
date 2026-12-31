@@ -247,6 +247,10 @@ EXTRA_ACTS.pushProbar=async()=>{const m=$('#not-msg');if(m)m.textContent='Mandan
    Corren solos al abrir la app (con datos cargados y permiso de escritura) y quedan anotados en
    config.ajustes para no repetirse. Así se corrigen datos sin tocar la base a mano. */
 const AJUSTES={
+  // 31/12: el antibiótico que se les dio a los dos potrillos con pus es Atoncilina L.V. (foto de la caja que mandó Tomás).
+  'dic-atoncilina-3112':async()=>{
+    for(const e of S.eventos.filter(e=>e.fecha==='2026-12-31'&&/^pus: antibi[oó]tico$/i.test((e.detalle||'').trim())))
+      await db.collection('eventos').doc(e.id).update({detalle:'Pus: antibiótico Atoncilina L.V.'})},
   // Los ajustes ya aplicados en los datos reales se sacan del código (quedan anotados en config.ajustes y no vuelven a correr).
   // 15/12: la 25 es "la 25" nada más (Tomás). "Avispa" es como le dice Martín, el herrero: se le saca el apodo.
   'dic-25-sin-apodo':async()=>{const c=S.caballos.find(x=>x.id==='c-25');if(c&&c.apodo)await db.collection('caballos').doc(c.id).update({apodo:''})},
