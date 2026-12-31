@@ -121,7 +121,12 @@ function pantallaPastoreo(dueno){const q=pastCuenta(dueno);PAST_Q=q;const t=past
    Los 3 cuadros, los caballos con su categoría, el cobro por lote con fechas y días, y lo que se hizo en el período en una línea cada cosa. ---- */
 function pastResumen(q){
   const lotes=new Map();for(const g of q.grupos){const k=g.lleg;if(!lotes.has(k))lotes.set(k,{lleg:k,n:g.l.length,desde:g.desde,hasta:g.hasta,dias:0,imp:0});const L=lotes.get(k);L.dias+=g.dias;L.imp+=g.imp;L.n=Math.max(L.n,g.l.length);if(g.desde<L.desde)L.desde=g.desde;if(g.hasta>L.hasta)L.hasta=g.hasta}
-  const cobro=[...lotes.values()].sort((a,b)=>(a.lleg||'').localeCompare(b.lleg||'')).map(L=>({a:plural(L.n,'caballo','caballos')+' · '+(L.n===1?'llegó':'llegaron')+' el '+pastDD(L.lleg),b:pastDD(L.desde)+' al '+pastDD(L.hasta)+' · '+L.dias+' días',c:pastPlata(L.imp)}));
+  // el cobro, por tipo de caballo dentro de cada lote: "3 madres · U$S 112,50/mes c/u · 34 días"
+  const tar=pastTar()||{},MAD=['prenada','ultimo','cria','vacia'];
+  const tipo=(c,cats)=>cats.some(k=>MAD.includes(k))?['mad','madre','madres']:cats.includes('polo')?['polo','caballo de polo','caballos de polo']:/POTRANC/i.test(c?.nombre||'')?['potr','potranca','potrancas']:cats.includes('destete')?['dest','destete','destetes']:['desc','caballo en descanso','caballos en descanso'];
+  const porT=new Map();for(const g of q.grupos)for(const it of g.l){const id=it.c.id;if(!porT.has(id))porT.set(id,{c:it.c,lleg:g.lleg,cats:[],imp:0,desde:g.desde,hasta:g.hasta,dias:0,ult:''});const h=porT.get(id);h.cats.push(it.cat);h.imp+=it.imp;h.dias+=it.dias;h.ult=it.cat;if(g.desde<h.desde)h.desde=g.desde;if(g.hasta>h.hasta)h.hasta=g.hasta}
+  const filasC=new Map();for(const h of porT.values()){const t=tipo(h.c,h.cats),k=h.lleg+'|'+t[0];if(!filasC.has(k))filasC.set(k,{lleg:h.lleg,t,n:0,imp:0,dias:h.dias,tars:new Set()});const F=filasC.get(k);F.n++;F.imp+=h.imp;F.dias=Math.max(F.dias,h.dias);F.tars.add(+tar[h.ult]||0)}
+  const cobro=[...filasC.values()].sort((a,b)=>(a.lleg||'').localeCompare(b.lleg||'')||b.imp-a.imp).map(F=>({a:F.n+' '+(F.n===1?F.t[1]:F.t[2]),b:(F.tars.size===1&&[...F.tars][0]?pastPlata([...F.tars][0])+'/mes c/u · ':'')+F.dias+' días',bt:(F.tars.size===1&&[...F.tars][0]?pastPlata([...F.tars][0])+'/mes c/u · ':'')+F.dias+' días desde el '+pastDD(F.lleg>q.ini?F.lleg:q.ini),c:pastPlata(F.imp)}));
   // lo que se hizo: un renglón por día y trabajo ("30/11 · Desvase · 5 yeguas · incluido")
   const NOM={Herrada:'Herraje',Desvasada:'Desvase',Desparasitación:'Desparasitación',Vacuna:'Vacuna',Veterinario:'Veterinario',Anemia:'Anemia',Muelas:'Muelas'};
   const ap=(q.dueno.split(' ').pop()||'').toUpperCase(),corto=n=>String(n||'').replace(new RegExp(' \\('+ap+'\\)','i'),'').replace(new RegExp('\\s+(PENSIONAD[OA]S?|'+ap+')\\b','gi'),'').replace(/^CRÍA DE /i,'Cría de ');
@@ -155,7 +160,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   titulo('1','Caballos');
   for(const f of F){const cria=!!f.cria;fila(nombre(f.a.replace('↳ ','')),cria?'al pie · incluida':f.b.replace(/ · \d+ × .*/,'').replace(', hembra','').replace(', macho','').replace('pare aprox. el','pare el'),'',{gris:cria,ind:cria,wa:cria?280:300,wb:600})}
   y+=46;
-  titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:430,xb:M+470,wb:300});total('Total a pagar',pastPlata(q.total));y+=16;
+  titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:300,xb:M+320,wb:450});total('Total a pagar',pastPlata(q.total));y+=16;
   if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,'',{wa:330,xb:M+360,wb:TW-360})}
   x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
@@ -163,7 +168,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
 
 function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`,'','*Caballos*'];
   for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')}`);
-  o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
+  o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.bt||f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
   if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b}`)}
   o.push('','_Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte._');return o.join('\n')}
 
