@@ -87,6 +87,9 @@ label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--mu
 .li:last-child{border-bottom:0}
 .li .sub{color:var(--muted);font-size:.8rem}
 .hcards{display:flex;flex-direction:column;gap:8px}
+.hmt input{position:absolute;opacity:0;pointer-events:none}.hmt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.hmt .hmp{grid-column:1/-1}.hmt label{display:block;text-align:center;text-transform:none;letter-spacing:0;white-space:nowrap;padding:8px 4px;margin:0 0 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--none-bg);font-weight:600;font-size:14px;cursor:pointer}
+.hmt input:checked+label{background:var(--fg);color:var(--on-pri);border-color:var(--fg)}.hmt .hmp{display:none}
+#hm-pro:checked~.hm-pro,#hm-mad:checked~.hm-mad,#hm-pad:checked~.hm-pad{display:flex}
 .pgnums{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:2px 0 14px}
 .pgnums div{background:var(--none-bg);border-radius:12px;padding:10px 8px;text-align:center}
 .pgnums b{display:block;font-size:24px;line-height:1.1;font-weight:700}.pgnums span{font-size:12px;color:var(--muted)}
