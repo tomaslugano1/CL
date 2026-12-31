@@ -142,7 +142,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   const me=document.createElement('canvas').getContext('2d');
   const corta=(t,font,w)=>{me.font=font;let s=t;while(me.measureText(s).width>w&&s.length>4)s=s.slice(0,-2);return s===t?s:s.replace(/\s*\S?$/,'')+'…'};
   const ap=(q.dueno.split(' ').pop()||'').toUpperCase(),nombre=n=>n.replace(new RegExp(' \\('+ap+'\\)','i'),'').replace(new RegExp('\\s+(PENSIONAD[OA]S?|'+ap+')\\b','gi'),'').replace(/^CRÍA DE /i,'Cría de ');
-  const H=120+150+170+(64+F.length*RH)+(64+(R.cobro.length+1)*RH+16)+(R.trabajos.length?64+R.trabajos.length*RH:0)+110+70;
+  const H=120+150+170+(64+F.length*RH)+(64+(R.cobro.length+1)*RH+16)+(R.trabajos.length?64+R.trabajos.length*RH:0)+140+70;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#0E0E0E';x.fillRect(0,0,W,120);await logoFicha(x,M);
   x.textBaseline='middle';x.fillStyle='#fff';x.font='600 30px '+SAN;x.letterSpacing='6px';x.fillText('DOÑA CECILIA',M+110,62);x.textAlign='right';x.font='500 22px '+SAN;x.letterSpacing='3px';x.fillText('PASTOREO',W-M,62);x.letterSpacing='0px';x.textAlign='left';x.textBaseline='alphabetic';
@@ -162,7 +162,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   y+=46;
   titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:300,xb:M+320,wb:450});total('Total a pagar',pastPlata(q.total));y+=16;
   if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,'',{wa:390,xb:M+410,wb:TW-410})}
-  x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
+  x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las madres, curaciones y medicamentos básicos.',M,H-70-62);x.fillText('Tratamientos veterinarios, aparte.',M,H-70-30);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
 
@@ -170,7 +170,7 @@ function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*
   for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')}`);
   o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.bt||f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
   if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b}`)}
-  o.push('','_Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte._');return o.join('\n')}
+  o.push('','_Incluye pastoreo, desvase de las madres, curaciones y medicamentos básicos. Tratamientos veterinarios, aparte._');return o.join('\n')}
 
 /* ---- Tarifas (una sola vez; se pueden cambiar cuando haga falta) ---- */
 function pantallaTarifas(){const c=pastCfg(),t=c.tarifas||{},ch=c.cobradoHasta||{},du=[...pastDuenos().keys()];
