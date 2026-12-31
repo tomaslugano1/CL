@@ -156,7 +156,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
   for(const f of F){const cria=!!f.cria;fila(nombre(f.a.replace('↳ ','')),cria?'al pie · incluida':f.b.replace(/ · \d+ × .*/,'').replace(', hembra','').replace(', macho','').replace('pare aprox. el','pare el'),'',{gris:cria,ind:cria,wa:cria?280:300,wb:600})}
   y+=46;
   titulo('2','Cobro');for(const f of R.cobro)fila(f.a,f.b,f.c,{wa:430,xb:M+470,wb:300});total('Total a pagar',pastPlata(q.total));y+=16;
-  if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,t.c,{wa:330,xb:M+360,wb:480})}
+  if(R.trabajos.length){y+=30;titulo('3','En el período');for(const t of R.trabajos)fila(pastDD(t.f)+' · '+t.a,t.b,'',{wa:330,xb:M+360,wb:TW-360})}
   x.fillStyle=G;x.font='400 22px '+SAN;x.fillText('Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte.',M,H-70-40);
   x.fillStyle='#0E0E0E';x.fillRect(0,H-70,W,70);x.fillStyle='#fff';x.font='500 22px '+SAN;x.textBaseline='middle';x.fillText('Doña Cecilia · '+fmt(hoy()),M,H-35);
   return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.92))}
@@ -164,7 +164,7 @@ async function dibujarPastoreo(q){await cargarFuentesFicha();
 function textoPastoreo(q){const R=pastResumen(q),o=[`*Pastoreo al ${fmt(hoy())}*`,`Período del ${R.periodo}`,'',`*A pagar al ${pastDD(q.fin)}: ${pastPlata(q.total)}*`,'','*Caballos*'];
   for(const f of pastFilas(q))o.push(f.cria?`   ↳ ${f.a.replace('↳ ','')} — al pie, incluida`:`• ${f.a} — ${f.b.replace(/ · \d+ × .*/,'')}`);
   o.push('','*Cobro*');for(const f of R.cobro)o.push(`• ${f.a} (${f.b}): ${f.c}`);o.push(`*Total a pagar: ${pastPlata(q.total)}*`);
-  if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b} (${t.c})`)}
+  if(R.trabajos.length){o.push('','*En el período*');for(const t of R.trabajos)o.push(`• ${pastDD(t.f)} · ${t.a} · ${t.b}`)}
   o.push('','_Incluye pastoreo, desvase de las yeguas madres y curaciones. Veterinaria y productos, aparte._');return o.join('\n')}
 
 /* ---- Tarifas (una sola vez; se pueden cambiar cuando haga falta) ---- */
