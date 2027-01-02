@@ -772,8 +772,8 @@ document.addEventListener('click',async ev=>{
   if(d.nf){UI.notaFiltro=d.nf;render();return}
   if(d.open){UI.ficha=d.open;renderFicha();return}
   if(d.openName){const c=findByName(d.openName);if(c){UI.ficha=c.id;renderFicha()}else toast('No encontré la ficha de '+d.openName);return}
-  if(d.reg){regAbrirNombre(d.reg,true);return}
-  if(d.rega){regAbrirNombre(d.rega,false);return}
+  if(d.reg){regAbrirNombre(d.reg);return}
+  if(d.rega){regAbrirNombre(d.rega);return}
   if(d.pick){UI.sel.has(d.pick)?UI.sel.delete(d.pick):UI.sel.add(d.pick);render();return}
   if(d.parto){formNacimiento(S.servicios.find(s=>s.id===d.parto));return}
   if(d.serv){servicioForm(S.servicios.find(s=>s.id===d.serv));return}

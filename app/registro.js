@@ -12,14 +12,11 @@ const regLimpia=n=>String(n||'').replace(/-?\s*T\/E\s*-?/gi,' ').replace(/\s+/g,
 function regClave(nombre){return regLimpia(nombre).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim()}
 function regTiene(nombre){return !!(nombre&&REG_DATOS[regClave(nombre)])}
 
-/* --- navegación entre fichas (volver para atrás) --- */
-let REG_NAV=[],REG_ACT=null;
-// empujar=true: viene de adentro de una ficha (apila para "volver"). false: entrada desde la app.
-function regAbrirNombre(nombre,empujar){
+/* --- abrir una ficha del registro. Para volver usa la flechita "‹" de arriba (el historial de la
+   app, igual que todas las pantallas): cada ficha se registra en NAV.rehacer. --- */
+function regAbrirNombre(nombre){
   const k=regClave(nombre);if(!REG_DATOS[k]){toast('No hay datos del registro de '+regLimpia(nombre));return}
-  if(empujar){if(REG_ACT&&REG_ACT!==k)REG_NAV.push(REG_ACT)}else{REG_NAV=[];REG_ACT=null}
   pantallaRegistro(k)}
-if(window.EXTRA_ACTS)EXTRA_ACTS.regAtras=()=>{const p=REG_NAV.pop();if(p!=null)pantallaRegistro(p)};
 
 const regNodoBox=(cls,rol,o)=>{
   if(!o||!o.n)return `<div class="n ${cls} unk"><span>${rol}</span><b>Sin dato</b></div>`;
@@ -68,8 +65,8 @@ function regFilaHijo(h){
 
 function pantallaRegistro(clave){
   const c=REG_DATOS[clave];if(!c){toast('No hay datos del registro de ese caballo');return}
-  REG_ACT=clave;
-  const volver=REG_NAV.length?`<button class="btn sm" data-act="regAtras" style="margin-bottom:10px">‹ Volver</button>`:'';
+  // para que la flechita "‹" de arriba vuelva a esta ficha (historial de la app)
+  if(typeof NAV!=='undefined')NAV.rehacer['p:'+regLimpia(c.n)]=()=>pantallaRegistro(clave);
   const datos=[['Nacimiento',c.nac],['Sexo',c.s==='M'?'Macho':c.s==='H'?'Hembra':''],['Pelaje',c.pel],['Criador',c.cria]].filter(x=>x[1]);
   const secs=[];
   // Árbol: combina la sangre de la app (histórica) con la del registro. Solo si hay padre o madre.
@@ -82,8 +79,7 @@ function pantallaRegistro(clave){
     const lista=(c.prem&&c.prem.length)?`<p class="small muted" style="margin:8px 0 8px">${c.prem.length===1?'Ganó premios':'Ganaron premios'}:</p><div class="pgl chico">${c.prem.map(regFilaHijo).join('')}</div>`:'<p class="small muted" style="margin:6px 0">Ninguno con premios registrados.</p>';
     secs.push(`<section class="fsec"><div class="fsec-h"><h3>Qué dio</h3></div><p class="small muted" style="margin:0">${c.nh} ${c.nh===1?'hijo registrado':'hijos registrados'} en la Asociación.</p>${lista}</section>`)}
   pantalla(regLimpia(c.n),
-    `${volver}
-     <div class="fpills" style="margin:-2px 0 12px"><span class="pill p-none">${c.s==='M'?'Macho':c.s==='H'?'Hembra':'—'}</span>${c.nac?`<span class="pill p-none">${esc((c.nac.match(/\d{4}$/)||[''])[0])}</span>`:''}<span class="pill p-ok">Registro de polo</span></div>
+    `<div class="fpills" style="margin:-2px 0 12px"><span class="pill p-none">${c.s==='M'?'Macho':c.s==='H'?'Hembra':'—'}</span>${c.nac?`<span class="pill p-none">${esc((c.nac.match(/\d{4}$/)||[''])[0])}</span>`:''}<span class="pill p-ok">Registro de polo</span></div>
      ${datos.length?`<section class="fsec"><div class="kvl">${datos.map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></section>`:''}
      ${secs.join('')||'<p class="note">Sin más datos en el registro.</p>'}
      <p class="note" style="margin:10px 0 0">Datos del registro oficial de la Asociación Argentina de Criadores de Caballos de Polo.</p>`)}
