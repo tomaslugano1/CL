@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
+/* Cartelito "Powered by Netlify" (HUD del plan gratis): se oculta al instante */
+#nl-badge-frame,#nl-hud-frame,[id^="nl-badge"],[id^="nl-hud"]{display:none!important}</style>
 <title>Doña Cecilia</title>
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <meta name="theme-color" content="#0E0E0E">
@@ -873,16 +875,13 @@ let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;ren
   <script src="diseno.js"></script>
 <script>
 /* Netlify a veces agrega un cartelito flotante "Powered by Netlify". No es parte de la app; lo sacamos. */
-(function(){let t;
-  function sacar(){
-    document.querySelectorAll('a[href*="netlify.com"],a[href*="netlify.app"],iframe[src*="netlify"]').forEach(e=>e.remove());
-    try{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;const q=[];
-      while(n=w.nextNode()){if(/powered by netlify/i.test(n.nodeValue||'')){const c=n.parentElement&&(n.parentElement.closest('a,div,footer')||n.parentElement);if(c)q.push(c)}}
-      q.forEach(c=>c.remove());}catch(e){}}
-  function go(){clearTimeout(t);t=setTimeout(sacar,300)}
-  addEventListener('load',go);
-  try{new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
-  setTimeout(sacar,1500);setTimeout(sacar,4000);
+(function(){
+  // El HUD del plan gratis cuelga del body los iframes #nl-badge-frame / #nl-hud-frame
+  // (sin src con "netlify"), y agrega el script /.netlify/scripts/hud. Los sacamos apenas aparecen.
+  function sacar(){try{document.querySelectorAll('#nl-badge-frame,#nl-hud-frame,[id^="nl-badge"],[id^="nl-hud"],[id^="nl-mini"],script[src*="/.netlify/scripts/hud"],a[href*="netlify.com"]').forEach(e=>e.remove())}catch(e){}}
+  sacar();addEventListener('load',sacar);
+  try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType===1&&(/^nl-(badge|hud|mini)/.test(n.id||'')||(n.tagName==='SCRIPT'&&/\/.netlify\/scripts\/hud/.test(n.src||'')))){n.remove()}}}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+  setTimeout(sacar,800);setTimeout(sacar,2500);
 })();
 </script>
 </body>
