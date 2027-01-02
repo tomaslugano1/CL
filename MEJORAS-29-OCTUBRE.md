@@ -370,3 +370,8 @@ Se publicó todo lo de AE el 5/11 (versión dc-v57): botón del asistente más a
 - Inicio: "Para hacer esta semana" por prioridad, igual que el cuadro: 4 números arriba, partos, muy atrasado (+15 días), vencido (hasta 15), esta semana; dentro de cada nivel, lo más atrasado primero. Publicado el 11/12 (dc-v61).
 - 11/12 (Tomás: "queda muy largo"): el cuadro de la semana pasa a versión compacta: por tarea, los caballos que están igual van juntos en un párrafo con su etiqueta ("65 d · cada 45: …"). De 4.682 a ~2.050 px de alto. Versión dc-v62 (sin publicar).
 - 13/12: contador campero "Pensionados: N · En la quinta: N" (los pensionados no cuentan como propios). Llegaron 11 caballos más de Pistone (Pensionado Pistone 1 a 11). Publicado (dc-v63).
+
+## AJ. Pastoreo en PDF, facturas por mes y Atoncilina (publicado el 31/12)
+- Tomás: que el cobro del pastoreo baje como PDF y no como foto, siempre igual y que solo cambie el mes. "Mandar por WhatsApp" y "Descargar PDF" arman una hoja A4 llamada "Pastoreo diciembre 2026.pdf" (el mes es el del cierre del período). Versión dc-v85.
+- Ajuste `dic-atoncilina-3112`: los dos eventos "Pus: antibiótico" del 31/12 (cría de la 771 Fuego y DC PEPERINA) pasan a "Pus: antibiótico Atoncilina L.V.".
+- Facturas por mes (31/12, pedido de Tomás): una factura por mes, cerrada al último día aunque se mande después; las anteriores se ven tocando el mes en Pastoreo. La primera es diciembre 2026 (desde que llegó cada caballo). Al mandarla con el mes cerrado, o al marcarla cobrada, queda guardada tal cual ("Volver a calcular" la rehace). Las tarifas y categorías a mano valen desde el mes elegido, sin tocar los anteriores. Plata muestra cada mes sin cobrar por separado. Publicado el 31/12 (dc-v85).
