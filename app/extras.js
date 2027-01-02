@@ -174,9 +174,9 @@ function arbol4(c,padre,madre){
   const gp=padre||padresDeNombre(c.padre),gm=madre||padresDeNombre(c.madre);
   const a=[c.abueloP||gp.padre||'',c.abuelaP||gp.madre||'',c.abueloM||gm.padre||'',c.abuelaM||gm.madre||''];
   const b=a.flatMap(n=>{const x=padresDeNombre(n);return[x.padre||'',x.madre||'']});
-  const box=(cls,rol,n,sx,ext)=>{const o=n&&findByName(n),p=!o&&n&&S.padrillos.find(x=>norm(x.nombre)===norm(n));
-    const act=o?`data-open="${o.id}"`:p?`data-pad="${p.id}"`:n?`data-reg-name="${esc(n)}"`:'';
-    const pie=act?(o||p?'ver ficha →':'ver en registro de polo →'):'';
+  const box=(cls,rol,n,sx,ext)=>{const o=n&&findByName(n),reg=!o&&n&&typeof regTiene==='function'&&regTiene(n);
+    const act=o?`data-open="${o.id}"`:reg?`data-rega="${esc(n)}"`:'';
+    const pie=o?'ver ficha →':reg?'ver en registro →':'';
     return `<${act?'button type="button"':'div'} class="n ${cls} ${n?sx:'unk'}" ${act}><span>${rol}</span><b>${n?esc(n):'Desconocido'}</b>${pie?`<i>${pie}</i>`:''}</${act?'button':'div'}>`};
   const rolA=['Abuelo paterno','Abuela paterna','Abuelo materno','Abuela materna'];
   return `<div class="tree4"><div class="n me ${c.sexo==='Macho'?'M':c.sexo==='Hembra'?'H':''}"><span>Este caballo</span><b>${esc(c.nombre)}</b></div>`

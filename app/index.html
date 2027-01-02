@@ -478,7 +478,7 @@ function vInicio(){
   const sinSubir=[...(typeof DC_PENDIENTES==='function'?DC_PENDIENTES():[]),...(FOTOS_COLA.n?[FOTOS_COLA.n>1?FOTOS_COLA.n+' fotos para subir':'1 foto para subir']:[])],sinFoto=act.filter(c=>!c.fotos?.length).length;
   // cada recuadro se toca (pedido de Tomás el 25/10): Ver caballos, Madres y partos, ficha de la próxima en parir, Para hacer, Notas
   return `${sinSubir.length?`<details class="pbpend"><summary>⟳ ${sinSubir.length} cambio${sinSubir.length>1?'s':''} sin subir · se ${sinSubir.length>1?'suben solos':'sube solo'} cuando haya señal</summary><ul>${sinSubir.slice(0,10).map(t=>`<li>${esc(t)}</li>`).join('')}${sinSubir.length>10?`<li>y ${sinSubir.length-10} más</li>`:''}</ul></details>`:''}<form class="ibusca" id="ibusca" role="search" autocomplete="off"><span class="ibl" aria-hidden="true">${ICO_LUPA}</span><input id="iq" type="search" placeholder="Buscar caballo: nombre, número o seña" enterkeyhint="search" aria-label="Buscar caballo"><div id="ires" class="ires" hidden></div></form><button class="pbver" data-tab="caballos">Ver caballos <span>›</span></button>
-    <div class="pbacc">${typeof chipPlata==='function'?chipPlata():''}${[['camadas','Camadas'],['sanidad','Sanidad'],['notas','Notas']].map(([k,t])=>`<button class="chip" data-tab="${k}">${t}</button>`).join('')+`<button class="chip" data-act="registro">🐎 Registro de polo</button>`}${sinFoto?`<button class="chip" data-act="diaFotos">Día de fotos · faltan ${sinFoto}</button>`:''}</div>${typeof tarjetaHoy==='function'?tarjetaHoy():''}<div class="tiles">
+    <div class="pbacc">${typeof chipPlata==='function'?chipPlata():''}${[['camadas','Camadas'],['sanidad','Sanidad'],['notas','Notas']].map(([k,t])=>`<button class="chip" data-tab="${k}">${t}</button>`).join('')}${sinFoto?`<button class="chip" data-act="diaFotos">Día de fotos · faltan ${sinFoto}</button>`:''}</div>${typeof tarjetaHoy==='function'?tarjetaHoy():''}<div class="tiles">
     <div class="tile toca" data-act="iniVer" role="button" tabindex="0"><span>Caballos propios ›</span><b>${act.length}</b><div class="small muted">${cnt.map(([c,n])=>n+' '+c.toLowerCase()).join(' · ')}</div></div>
     <div class="tile toca" data-tab="madres" role="button" tabindex="0"><span>Preñadas ›</span><b>${pren.length}</b><div class="small muted">${prenOtra.length?prenT.length+' paren esta temporada · '+prenOtra.map(s=>esc(s.madre)+' en '+(s.fpp?s.fpp.slice(0,4):'la próxima')).join(' · '):''}</div></div>
     ${(()=>{const pen=activos().filter(c=>c.categoria==='Pensionadas');if(!pen.length)return '';const vs=new Set(pen.map(c=>norm(c.nombre)));const pp=S.servicios.filter(s=>s.estado==='Preñada'&&vs.has(norm(s.madre)));
@@ -760,7 +760,7 @@ function notaForm(n){form(n?'Editar nota':'Nueva nota',[{k:'titulo',l:'Tema',v:n
 /* ---------- events ---------- */
 let pendingDel=null;
 document.addEventListener('click',async ev=>{
-  const t=ev.target.closest('[data-venta],[data-vsave],[data-vpng],[data-vtxt],[data-go],[data-prac],[data-torneo],[data-tab],[data-cat],[data-act],[data-open],[data-open-name],[data-reg],[data-reg-name],[data-pick],[data-temp],[data-camada],[data-sancat],[data-nf],[data-parto],[data-serv],[data-pad],[data-nota],[data-nota-toggle],[data-evento],[data-delev],[data-edit],[data-baja],[data-alta-de-nuevo],[data-delserv],[data-delnota],[data-close-ov]');
+  const t=ev.target.closest('[data-venta],[data-vsave],[data-vpng],[data-vtxt],[data-go],[data-prac],[data-torneo],[data-tab],[data-cat],[data-act],[data-open],[data-open-name],[data-reg],[data-rega],[data-pick],[data-temp],[data-camada],[data-sancat],[data-nf],[data-parto],[data-serv],[data-pad],[data-nota],[data-nota-toggle],[data-evento],[data-delev],[data-edit],[data-baja],[data-alta-de-nuevo],[data-delserv],[data-delnota],[data-close-ov]');
   if(!t)return;const d=t.dataset;
   if('closeOv' in d&&ev.target!==t)return;
   if('closeOv' in d){navAtras();return}
@@ -772,8 +772,8 @@ document.addEventListener('click',async ev=>{
   if(d.nf){UI.notaFiltro=d.nf;render();return}
   if(d.open){UI.ficha=d.open;renderFicha();return}
   if(d.openName){const c=findByName(d.openName);if(c){UI.ficha=c.id;renderFicha()}else toast('No encontré la ficha de '+d.openName);return}
-  if(d.reg){regAbrir(+d.reg);return}
-  if(d.regName){pantallaRegistro({nombre:d.regName});return}
+  if(d.reg){regAbrirNombre(d.reg,true);return}
+  if(d.rega){regAbrirNombre(d.rega,false);return}
   if(d.pick){UI.sel.has(d.pick)?UI.sel.delete(d.pick):UI.sel.add(d.pick);render();return}
   if(d.parto){formNacimiento(S.servicios.find(s=>s.id===d.parto));return}
   if(d.serv){servicioForm(S.servicios.find(s=>s.id===d.serv));return}
@@ -868,6 +868,7 @@ let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;ren
 <script src="onda.js"></script>
 <script src="tablero.js"></script>
 <script src="asistente.js"></script>
+<script src="registro-datos.js"></script>
 <script src="registro.js"></script>
   <script src="diseno.js"></script>
 
