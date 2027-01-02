@@ -96,6 +96,9 @@ label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--mu
 .pgl.chico .pgy{width:30px;font-size:11px}
 .hmmas summary{list-style:none;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:6px 0 2px 78px}.hmmas summary::-webkit-details-marker{display:none}.hmmas summary:after{content:' ›'}.hmmas[open] summary:after{content:' ⌄'}
 .hmt label{font-size:13px;padding:6px 4px;margin:0 0 8px}
+.rpre{display:flex;gap:10px;align-items:flex-start;padding:2px 0}
+.rpre-a{width:38px;flex:none;font-weight:700;color:var(--muted);font-size:13px;padding-top:1px}
+.rpre b{display:block;font-size:14px}.rpre span{display:block;font-size:12px;color:var(--muted)}
 .pgnums{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .pgnums div{background:var(--none-bg);border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
 .pgnums b{font-weight:700;margin-right:3px}.pgnums span{color:var(--muted)}
@@ -757,7 +760,7 @@ function notaForm(n){form(n?'Editar nota':'Nueva nota',[{k:'titulo',l:'Tema',v:n
 /* ---------- events ---------- */
 let pendingDel=null;
 document.addEventListener('click',async ev=>{
-  const t=ev.target.closest('[data-venta],[data-vsave],[data-vpng],[data-vtxt],[data-go],[data-prac],[data-torneo],[data-tab],[data-cat],[data-act],[data-open],[data-open-name],[data-pick],[data-temp],[data-camada],[data-sancat],[data-nf],[data-parto],[data-serv],[data-pad],[data-nota],[data-nota-toggle],[data-evento],[data-delev],[data-edit],[data-baja],[data-alta-de-nuevo],[data-delserv],[data-delnota],[data-close-ov]');
+  const t=ev.target.closest('[data-venta],[data-vsave],[data-vpng],[data-vtxt],[data-go],[data-prac],[data-torneo],[data-tab],[data-cat],[data-act],[data-open],[data-open-name],[data-reg],[data-reg-name],[data-pick],[data-temp],[data-camada],[data-sancat],[data-nf],[data-parto],[data-serv],[data-pad],[data-nota],[data-nota-toggle],[data-evento],[data-delev],[data-edit],[data-baja],[data-alta-de-nuevo],[data-delserv],[data-delnota],[data-close-ov]');
   if(!t)return;const d=t.dataset;
   if('closeOv' in d&&ev.target!==t)return;
   if('closeOv' in d){navAtras();return}
@@ -769,6 +772,8 @@ document.addEventListener('click',async ev=>{
   if(d.nf){UI.notaFiltro=d.nf;render();return}
   if(d.open){UI.ficha=d.open;renderFicha();return}
   if(d.openName){const c=findByName(d.openName);if(c){UI.ficha=c.id;renderFicha()}else toast('No encontré la ficha de '+d.openName);return}
+  if(d.reg){pantallaRegistro({id:d.reg});return}
+  if(d.regName){pantallaRegistro({nombre:d.regName});return}
   if(d.pick){UI.sel.has(d.pick)?UI.sel.delete(d.pick):UI.sel.add(d.pick);render();return}
   if(d.parto){formNacimiento(S.servicios.find(s=>s.id===d.parto));return}
   if(d.serv){servicioForm(S.servicios.find(s=>s.id===d.serv));return}
@@ -863,7 +868,8 @@ let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;ren
 <script src="onda.js"></script>
 <script src="tablero.js"></script>
 <script src="asistente.js"></script>
-<script src="diseno.js"></script>
+<script src="registro.js"></script>
+  <script src="diseno.js"></script>
 
 </body>
 </html>
