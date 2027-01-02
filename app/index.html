@@ -871,6 +871,19 @@ let rq=0;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;ren
 <script src="registro-datos.js"></script>
 <script src="registro.js"></script>
   <script src="diseno.js"></script>
-
+<script>
+/* Netlify a veces agrega un cartelito flotante "Powered by Netlify". No es parte de la app; lo sacamos. */
+(function(){let t;
+  function sacar(){
+    document.querySelectorAll('a[href*="netlify.com"],a[href*="netlify.app"],iframe[src*="netlify"]').forEach(e=>e.remove());
+    try{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;const q=[];
+      while(n=w.nextNode()){if(/powered by netlify/i.test(n.nodeValue||'')){const c=n.parentElement&&(n.parentElement.closest('a,div,footer')||n.parentElement);if(c)q.push(c)}}
+      q.forEach(c=>c.remove());}catch(e){}}
+  function go(){clearTimeout(t);t=setTimeout(sacar,300)}
+  addEventListener('load',go);
+  try{new MutationObserver(go).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+  setTimeout(sacar,1500);setTimeout(sacar,4000);
+})();
+</script>
 </body>
 </html>
