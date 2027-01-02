@@ -26,6 +26,31 @@ const regNodoBox=(cls,rol,o)=>{
   const sub=[o.y,o.s].filter(Boolean).join(' · '),link=REG_DATOS[regClave(o.n)];
   const ab=link?'button type="button"':'div',act=link?`data-reg="${esc(o.n)}"`:'';
   return `<${ab} class="n ${cls} ${o.s||''}" ${act}><span>${rol}</span><b>${esc(o.n)}</b>${(sub||link)?`<i>${sub}${link?(sub?' · ':'')+'ver ›':''}</i>`:''}</${link?'button':'div'}>`};
+// decorar un nombre con año/sexo del registro si lo conocemos (sino, el sexo según el lugar)
+function regNodoDeco(nombre,slotSexo){
+  if(!nombre)return null;
+  const r=REG_DATOS[regClave(nombre)];
+  return {n:regLimpia(nombre),s:(r&&r.s)||slotSexo||'',y:r?((r.nac.match(/\d{4}$/)||[''])[0]):''}}
+// padres de un nombre: PRIMERO la sangre ya cargada en la app (la histórica, incluida la de
+// carrera), y sólo si falta, lo que traiga el registro de polo. Así no se pierde nada de lo que teníamos.
+function regPadres(nombre){
+  let padre='',madre='';
+  if(nombre&&typeof padresDeNombre==='function'){const ap=padresDeNombre(nombre)||{};padre=ap.padre||'';madre=ap.madre||''}
+  const r=nombre&&REG_DATOS[regClave(nombre)];
+  if(r&&r.arbol){if(!padre)padre=(r.arbol.padre&&r.arbol.padre.n)||'';if(!madre)madre=(r.arbol.madre&&r.arbol.madre.n)||''}
+  return {padre,madre}}
+// árbol de 3 generaciones combinando app + registro
+function regArbolMerge(c){
+  const R=c.arbol||{},pm=regPadres(c.n);
+  const padre=pm.padre||(R.padre&&R.padre.n)||'',madre=pm.madre||(R.madre&&R.madre.n)||'';
+  const gp=regPadres(padre),gm=regPadres(madre);
+  const a=[gp.padre||(R.a1&&R.a1.n)||'',gp.madre||(R.a2&&R.a2.n)||'',gm.padre||(R.a3&&R.a3.n)||'',gm.madre||(R.a4&&R.a4.n)||''];
+  const b=[];a.forEach((nm,i)=>{const pr=regPadres(nm);b.push(pr.padre||(R['b'+(i*2+1)]&&R['b'+(i*2+1)].n)||'');b.push(pr.madre||(R['b'+(i*2+2)]&&R['b'+(i*2+2)].n)||'')});
+  const sA=['M','H','M','H'],sB=['M','H','M','H','M','H','M','H'];
+  const o={padre:regNodoDeco(padre,'M'),madre:regNodoDeco(madre,'H')};
+  a.forEach((nm,i)=>o['a'+(i+1)]=regNodoDeco(nm,sA[i]));
+  b.forEach((nm,i)=>o['b'+(i+1)]=regNodoDeco(nm,sB[i]));
+  return o}
 function regArbolHTML(a,selfNombre,selfSexo){
   if(!a)return '';
   const rolA=['Abuelo paterno','Abuela paterna','Abuelo materno','Abuela materna'];
@@ -47,8 +72,9 @@ function pantallaRegistro(clave){
   const volver=REG_NAV.length?`<button class="btn sm" data-act="regAtras" style="margin-bottom:10px">‹ Volver</button>`:'';
   const datos=[['Nacimiento',c.nac],['Sexo',c.s==='M'?'Macho':c.s==='H'?'Hembra':''],['Pelaje',c.pel],['Criador',c.cria]].filter(x=>x[1]);
   const secs=[];
-  // Árbol: solo si hay al menos padre o madre
-  if(c.arbol&&(c.arbol.padre||c.arbol.madre))secs.push(`<section class="fsec"><div class="fsec-h"><h3>Árbol genealógico</h3></div>${regArbolHTML(c.arbol,c.n,c.s)}</section>`);
+  // Árbol: combina la sangre de la app (histórica) con la del registro. Solo si hay padre o madre.
+  const arb=regArbolMerge(c);
+  if(arb.padre||arb.madre)secs.push(`<section class="fsec"><div class="fsec-h"><h3>Árbol genealógico</h3></div>${regArbolHTML(arb,c.n,c.s)}</section>`);
   // Premios propios: solo si tiene
   if(c.premios&&c.premios.length)secs.push(`<section class="fsec"><div class="fsec-h"><h3>Premios</h3></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">${c.premios.map(p=>`<div class="rpre"><span class="rpre-a">${p[0]||''}</span><div class="grow"><b>${esc(p[1]||'Premio')}</b><span>${esc(p[2]||'')}</span></div></div>`).join('')}</div></section>`);
   // Progenie: solo si tiene hijos registrados
